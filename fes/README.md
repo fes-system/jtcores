@@ -53,6 +53,9 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   for drawing and erasing. The CPS-2 coordinate RAM uses the frame write
   port during reset. Registered bypasses preserve same-cycle write data
   while allowing Quartus to infer simple dual-port RAMs.
+  The sprite bench compares the exports with the unmodified upstream
+  memories every cycle, including both flips, three frame transfers and
+  short and full resets.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
   into both projects. It checks controllers, header and payload byte order,
   masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,

@@ -1,4 +1,4 @@
-# Low-severity mixed reset/enable fanout advisories from the DE25 fit.
+# Low-severity advisories from the DE25 fit.
 # Match the registered driver of each net. Quartus chooses only one example
 # of each type of load in this report. All paths remain timed.
 version = 1
@@ -44,3 +44,11 @@ name = "cps1-eeprom-select"
 count = 1
 match = { 0 = '<emu>u_game\|u_game\|u_video\|u_mmr\|scs', 1 = '--', 4 = '0' }
 qualifier = "The registered EEPROM select clears serial transaction state and enables serial output in jt9346. It drives no asynchronous clears."
+
+[[basis]]
+rule = "FLP-40006"
+name = "cps1-adpcm-channel-state"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_game\|u_sound\|u_adpcm\|u_serial\|u_cnt\|bits', 1 = '-1', 3 = '42' }
+qualifier = "Area advisory. The four enabled stages in jt6295_serial hold the per-channel stop address, counter, attenuation and busy bit. Removing a stage would present the wrong channel state to the decoder."
