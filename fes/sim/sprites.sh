@@ -8,6 +8,7 @@ mkdir "$obj"
 cp "$work/OWNER" "$obj/"
 cd "$jt/fes/ports/mister.jtcps2"
 cmp jtcps1_obj_line.v ../mister.jtcps1/jtcps1_obj_line.v
+cmp jtcps1_obj_line.v ../mister.jtcps15/jtcps1_obj_line.v
 
 # Only rename the original modules. Both sides use the project's RAM wrappers.
 sed 's/^module jtcps1_obj_line/module upstream_line/' \

@@ -43,6 +43,6 @@ held-back port to users, and promoting it to stable, need Deano's OK.
 ## Shared JTFRAME projects
 
 Read [the DE25 adapter](fes/README.md) first. Each project root is
-`fes/ports/<core_id>/`. Regenerate both snapshots with `fes/export.py`,
+`fes/ports/<core_id>/`. Regenerate all snapshots with `fes/export.py`,
 including on upstream syncs. Never patch a generated snapshot by hand.
-Both projects share one pin but need separate builds and kit results.
+The projects share one pin. Each needs its own build and kit results.

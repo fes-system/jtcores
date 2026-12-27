@@ -1,0 +1,87 @@
+# Low-severity advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
+version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps15-qsound-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|qsnd_rst' }
+qualifier = "jtcps15_game registers the sound CPU reset request. This resets the QSound DSP clock enable counter and gates its bus state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps15-video-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|rst_video' }
+qualifier = "jtcps15_game registers rst96 for the video block. This resets the tile mapper and controls DMA and sprite drawing."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps15-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The main CPU bus logic uses this to clear chip selects and gate transactions."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps15-memory-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst96_h' }
+qualifier = "jtframe_rsthold registers the reset and hold request in the 96 MHz domain for the video RAM and EEPROM state machines."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps15-eeprom-select"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_mmr\|scs', 1 = '--', 4 = '0' }
+qualifier = "The registered EEPROM select clears serial transaction state and enables serial output in jt9346. It drives no asynchronous clears."
+
+# The fitter can choose logic or a block RAM for these small arrays.
+[[basis]]
+rule = "FLP-10000"
+name = "cps15-t80-registers-high"
+minimum = 0
+count = 1
+match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '64', 2 = '0\.3', 3 = '<emu>u_game\|u_game\|u_sound\|u_cpu\|u_z80_devwait\|u_cpu\|u_cpu\|u0\|u_Regs\|RegsH_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
+qualifier = "Capacity advisory for the high bytes of the eight 16-bit registers in T80_Reg. These occupy 64 bits of one M20K."
+
+[[basis]]
+rule = "FLP-10000"
+name = "cps15-t80-registers-low"
+minimum = 0
+count = 1
+match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '64', 2 = '0\.3', 3 = '<emu>u_game\|u_game\|u_sound\|u_cpu\|u_z80_devwait\|u_cpu\|u_cpu\|u0\|u_Regs\|RegsL_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
+qualifier = "Capacity advisory for the low bytes of the eight 16-bit registers in T80_Reg. These occupy 64 bits of one M20K."
+
+[[basis]]
+rule = "FLP-10000"
+name = "cps15-palette-lut"
+minimum = 0
+count = 1
+match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '1536', 2 = '7\.5', 3 = '<emu>u_game\|u_game\|u_video\|u_pal\|u_lut\|mem_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
+qualifier = "Capacity advisory for the 256-entry palette brightness lookup. Quartus maps 1,536 bits of the lookup table into a single M20K."
+
+# Quartus implements both polarities of registered data selectors using
+# synchronous clears. Only the named register banks and SCLR pins apply.
+[[basis]]
+rule = "LNT-30023"
+name = "cps15-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "LNT-30023"
+name = "cps15-tile-bank-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_mmr\|regs\[144\]', 1 = '<emu>u_game\|u_game\|u_video\|u_scroll\|u_tilemap\|u_mapper1\|bank_[ab]\[[0-3]\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_video\|u_scroll\|u_tilemap\|u_mapper1\|bank_[ab]\[[0-3]\]\|SCLR' }
+qualifier = "MMR bit 144 is bit zero of the six-bit game selector. The tile mapper chooses four-bit bank_a and bank_b values from the game table. Both polarities of this data bit can select a zero, implemented as a synchronous clear."
