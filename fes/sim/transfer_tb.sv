@@ -65,10 +65,10 @@ module transfer_tb;
         // deassertion must take two edges once the PLL is ready again.
         repeat (8) @(negedge dut.clk96);
         if (!dut.lock_ready[1]) $fatal(1, "initial PLL lock");
-        force dut.pll_locked = 0;
+        dut.pll.lost_lock = 1;
         #100;
         if (dut.lock_ready != 0) $fatal(1, "PLL lock loss");
-        release dut.pll_locked;
+        dut.pll.lost_lock = 0;
         @(negedge dut.clk96);
         if (dut.lock_ready != 1) $fatal(1, "first PLL edge");
         @(negedge dut.clk96);

@@ -16,5 +16,7 @@ module pll(input wire refclk, rst, output logic locked,
     end
     always @(posedge outclk_0) outclk_2 <= ~outclk_2;
     always @(posedge outclk_2) outclk_3 <= ~outclk_3;
-    always @(posedge refclk) locked <= !rst;
+    bit ready, lost_lock;
+    always @(posedge refclk) ready <= !rst;
+    assign locked = ready && !lost_lock;
 endmodule
