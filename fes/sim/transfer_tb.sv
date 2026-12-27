@@ -10,6 +10,13 @@ module transfer_tb;
 
     `include "shell.svh"
 
+`ifdef CPS2
+    // The exported XY memories share the reset sweep and frame write port.
+    always @(posedge dut.u_game.u_game.u_video.u_obj.clk)
+        if (dut.u_game.u_game.u_video.u_obj.u_objram.asel &&
+            dut.u_game.u_game.u_video.u_obj.oframe_we)
+            $fatal(1, "frame write overlaps sprite clear");
+`endif
     int received, accepted, writes, refreshes;
     bit checking;
     always @(posedge clk) begin
@@ -62,18 +69,25 @@ module transfer_tb;
     endtask
     initial begin
         // Lose lock between core edges. Assertion must not require a clock;
-        // deassertion must take two edges once the PLL is ready again.
-        repeat (8) @(negedge dut.clk96);
+        // release takes two 6 MHz edges and then two 96 MHz edges.
+        repeat (48) @(negedge dut.clk96);
         if (!dut.lock_ready[1]) $fatal(1, "initial PLL lock");
         dut.pll.lost_lock = 1;
         #100;
-        if (dut.lock_ready != 0) $fatal(1, "PLL lock loss");
+        if (dut.lock_stable != 0 || dut.lock_ready != 0) $fatal(1, "PLL lock loss");
         dut.pll.lost_lock = 0;
+        @(posedge dut.clk_lock);
+        #100;
+        if (dut.lock_stable != 1 || dut.lock_ready != 0) $fatal(1, "first lock sample");
+        @(posedge dut.clk_lock);
+        #100;
+        if (dut.lock_stable != 3 || dut.lock_ready != 0) $fatal(1, "second lock sample");
+        @(negedge dut.clk96);
         @(negedge dut.clk96);
         if (dut.lock_ready != 1) $fatal(1, "first PLL edge");
         @(negedge dut.clk96);
         if (dut.lock_ready != 3) $fatal(1, "second PLL edge");
-        $display("PASS asynchronous PLL lock loss and two-edge release");
+        $display("PASS asynchronous PLL lock loss and timed two-stage release");
         repeat (64) @(posedge refclk);
         reset = 0;
         repeat (12000) @(negedge clk);

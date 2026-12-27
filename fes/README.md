@@ -40,6 +40,8 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   an extended mode write, a registered output enable and bounded refresh.
   One PLL uses the board's 50 MHz pin. The controller runs at 96 MHz,
   with a separate 96 MHz capture phase and 48 and 24 MHz machine clocks.
+  A fifth output at 6 MHz qualifies the IOPLL lock before releasing reset
+  at 96 MHz. Both stages assert asynchronously and release on clock edges.
   The shell derives the pin timing from each project's `fes/sdram.toml`.
   JTFRAME uses its Agilex 5 M20K path for internal RAM.
   The exported FX68K nano-ROM matches the nine-bit Quartus MIF depth.
@@ -47,6 +49,10 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
+* `sprites.patch` splits the sprite line buffer into two opposite banks
+  for drawing and erasing. The CPS-2 coordinate RAM uses the frame write
+  port during reset. Registered bypasses preserve same-cycle write data
+  while allowing Quartus to infer simple dual-port RAMs.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
   into both projects. It checks controllers, header and payload byte order,
   masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,

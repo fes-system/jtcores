@@ -49,8 +49,6 @@ module jtcps2_objram(
 parameter AW=13; // 13 for full table shadowing
 localparam [3:1] XOFF=4, YOFF=5;
 
-reg  [15:0] din_x, din_y;
-
 wire [   1:0] wex, wey, wecode, weattr;
 wire [AW-3:0] wr_addr, gfx_addr;
 reg  [AW-3:0] clr_addr;
@@ -100,41 +98,47 @@ always @(posedge clk_cpu, posedge rst) begin
 end
 
 reg           asel;
-wire [AW-3:0] amux;
-
-assign amux = asel ? clr_addr : gfx_addr;
+// FES: both ports use the same clock in jtcps2_obj. The frame reader
+// clears oframe_we and its line counter on reset, so it cannot write
+// during the clear sweep or on the first edge after reset. Share port 0
+// for these writes. Bypass zero on port 1 for the original write-through.
+reg cleared;
+wire [15:0] ram_x, ram_y;
+wire [AW-3:0] xy_addr = asel ? clr_addr : wr_addr;
+wire [15:0] xy_data = asel ? 16'd0 : oram_din;
+assign obj_x = cleared ? 16'd0 : ram_x;
+assign obj_y = cleared ? 16'd0 : ram_y;
 
 always @(posedge clk_gfx) begin
-    asel <= rst;
+    asel     <= rst;
+    cleared  <= asel;
     clr_addr <= clr_addr+1'd1;
 end
 
-jtframe_dualwr_ram16 #(.AW(AW-2)) u_x(
-    .clk0       ( clk_cpu      ),
-    .clk1       ( clk_gfx      ),
-    // Port 0: CPU
-    .data0      ( oram_din     ),
-    .addr0      ( wr_addr      ),
-    .we0        ( wex          ),
-    // Port 1: GFX
-    .data1      ( 16'd0        ),
-    .addr1      ( amux         ),
-    .we1        ( {2{asel}}    ),
-    .q1         ( obj_x        )
+jtframe_dual_ram16 #(.AW(AW-2)) u_x(
+    .clk0       ( clk_cpu ),
+    .data0      ( xy_data ),
+    .addr0      ( xy_addr ),
+    .we0        ( asel ? 2'b11 : wex ),
+    .q0         (),
+    .clk1       ( clk_gfx ),
+    .data1      ( 16'd0 ),
+    .addr1      ( gfx_addr ),
+    .we1        ( 2'b0 ),
+    .q1         ( ram_x )
 );
 
-jtframe_dualwr_ram16 #(.AW(AW-2)) u_y(
-    .clk0       ( clk_cpu      ),
-    .clk1       ( clk_gfx      ),
-    // Port 0: CPU
-    .data0      ( oram_din     ),
-    .addr0      ( wr_addr      ),
-    .we0        ( wey          ),
-    // Port 1: GFX
-    .data1      ( 16'd0        ),
-    .addr1      ( amux         ),
-    .we1        ( {2{asel}}    ),
-    .q1         ( obj_y        )
+jtframe_dual_ram16 #(.AW(AW-2)) u_y(
+    .clk0       ( clk_cpu ),
+    .data0      ( xy_data ),
+    .addr0      ( xy_addr ),
+    .we0        ( asel ? 2'b11 : wey ),
+    .q0         (),
+    .clk1       ( clk_gfx ),
+    .data1      ( 16'd0 ),
+    .addr1      ( gfx_addr ),
+    .we1        ( 2'b0 ),
+    .q1         ( ram_y )
 );
 
 jtframe_dual_ram16 #(.AW(AW-2)) u_attr(

@@ -1,0 +1,142 @@
+--- a/cores/cps1/hdl/jtcps1_obj_line.v
++++ b/cores/cps1/hdl/jtcps1_obj_line.v
+@@ -25,24 +25,35 @@
+ 
+ wire [8:0]    hdf = hdump ^ {9{flip}}; // H dump flipped
+ 
+-wire [9:0]    addr0 = {  vdump, buf_addr }; // write
+-wire [9:0]    addr1 = erase ? {~vdump, last_h} : { ~vdump, hdf    }; // read
+-wire [DW-1:0] pre_pxl;
+-wire          wr1 = buf_wr && buf_data[3:0]!=4'hf;
++// FES: drawing and erasing always write opposite halves. Give each
++// half one write port so Quartus can infer single-clock simple dual-port
++// RAMs. Delay bank selection and the erase bypass with the registered read.
++wire draw = buf_wr && buf_data[3:0]!=4'hf;
++wire [8:0] read_addr = erase ? last_h : hdf;
++wire [DW-1:0] pixels[0:1];
++reg read_bank, erased;
++always @(posedge clk) begin
++    read_bank <= ~vdump;
++    erased    <= erase;
++end
++wire [DW-1:0] pre_pxl = erased ? {DW{1'b1}} : pixels[read_bank];
+ 
+-jtframe_dualwr_ram #(.DW(DW), .AW(10)) u_line(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
+-    // Port 0: write
+-    .data0  ( buf_data  ),
+-    .addr0  ( addr0     ),
+-    .we0    ( wr1       ),
+-    // Port 1: read and erase
+-    .data1  ( {DW{1'b1}}),
+-    .addr1  ( addr1     ),
+-    .we1    ( erase     ),
+-    .q1     ( pre_pxl   )
+-);
++genvar b;
++generate for (b=0; b<2; b=b+1) begin : line_bank
++    wire drawing = vdump == b;
++    jtframe_dual_ram #(.DW(DW), .AW(9)) u_line(
++        .clk0   ( clk ),
++        .data0  ( drawing ? buf_data : {DW{1'b1}} ),
++        .addr0  ( drawing ? buf_addr : last_h ),
++        .we0    ( drawing ? draw : erase ),
++        .q0     (),
++        .clk1   ( clk ),
++        .addr1  ( read_addr ),
++        .data1  ( {DW{1'b0}} ),
++        .we1    ( 1'b0 ),
++        .q1     ( pixels[b] )
++    );
++end endgenerate
+ 
+ always @(posedge clk) begin
+     if( pxl_cen ) begin
+--- a/cores/cps2/hdl/jtcps2_objram.v
++++ b/cores/cps2/hdl/jtcps2_objram.v
+@@ -49,8 +49,6 @@
+ parameter AW=13; // 13 for full table shadowing
+ localparam [3:1] XOFF=4, YOFF=5;
+ 
+-reg  [15:0] din_x, din_y;
+-
+ wire [   1:0] wex, wey, wecode, weattr;
+ wire [AW-3:0] wr_addr, gfx_addr;
+ reg  [AW-3:0] clr_addr;
+@@ -100,41 +98,47 @@
+ end
+ 
+ reg           asel;
+-wire [AW-3:0] amux;
+-
+-assign amux = asel ? clr_addr : gfx_addr;
++// FES: both ports use the same clock in jtcps2_obj. The frame reader
++// clears oframe_we and its line counter on reset, so it cannot write
++// during the clear sweep or on the first edge after reset. Share port 0
++// for these writes. Bypass zero on port 1 for the original write-through.
++reg cleared;
++wire [15:0] ram_x, ram_y;
++wire [AW-3:0] xy_addr = asel ? clr_addr : wr_addr;
++wire [15:0] xy_data = asel ? 16'd0 : oram_din;
++assign obj_x = cleared ? 16'd0 : ram_x;
++assign obj_y = cleared ? 16'd0 : ram_y;
+ 
+ always @(posedge clk_gfx) begin
+-    asel <= rst;
++    asel     <= rst;
++    cleared  <= asel;
+     clr_addr <= clr_addr+1'd1;
+ end
+ 
+-jtframe_dualwr_ram16 #(.AW(AW-2)) u_x(
+-    .clk0       ( clk_cpu      ),
+-    .clk1       ( clk_gfx      ),
+-    // Port 0: CPU
+-    .data0      ( oram_din     ),
+-    .addr0      ( wr_addr      ),
+-    .we0        ( wex          ),
+-    // Port 1: GFX
+-    .data1      ( 16'd0        ),
+-    .addr1      ( amux         ),
+-    .we1        ( {2{asel}}    ),
+-    .q1         ( obj_x        )
++jtframe_dual_ram16 #(.AW(AW-2)) u_x(
++    .clk0       ( clk_cpu ),
++    .data0      ( xy_data ),
++    .addr0      ( xy_addr ),
++    .we0        ( asel ? 2'b11 : wex ),
++    .q0         (),
++    .clk1       ( clk_gfx ),
++    .data1      ( 16'd0 ),
++    .addr1      ( gfx_addr ),
++    .we1        ( 2'b0 ),
++    .q1         ( ram_x )
+ );
+ 
+-jtframe_dualwr_ram16 #(.AW(AW-2)) u_y(
+-    .clk0       ( clk_cpu      ),
+-    .clk1       ( clk_gfx      ),
+-    // Port 0: CPU
+-    .data0      ( oram_din     ),
+-    .addr0      ( wr_addr      ),
+-    .we0        ( wey          ),
+-    // Port 1: GFX
+-    .data1      ( 16'd0        ),
+-    .addr1      ( amux         ),
+-    .we1        ( {2{asel}}    ),
+-    .q1         ( obj_y        )
++jtframe_dual_ram16 #(.AW(AW-2)) u_y(
++    .clk0       ( clk_cpu ),
++    .data0      ( xy_data ),
++    .addr0      ( xy_addr ),
++    .we0        ( asel ? 2'b11 : wey ),
++    .q0         (),
++    .clk1       ( clk_gfx ),
++    .data1      ( 16'd0 ),
++    .addr1      ( gfx_addr ),
++    .we1        ( 2'b0 ),
++    .q1         ( ram_y )
+ );
+ 
+ jtframe_dual_ram16 #(.AW(AW-2)) u_attr(

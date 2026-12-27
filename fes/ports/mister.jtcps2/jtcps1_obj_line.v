@@ -25,24 +25,35 @@ reg        erase;
 
 wire [8:0]    hdf = hdump ^ {9{flip}}; // H dump flipped
 
-wire [9:0]    addr0 = {  vdump, buf_addr }; // write
-wire [9:0]    addr1 = erase ? {~vdump, last_h} : { ~vdump, hdf    }; // read
-wire [DW-1:0] pre_pxl;
-wire          wr1 = buf_wr && buf_data[3:0]!=4'hf;
+// FES: drawing and erasing always write opposite halves. Give each
+// half one write port so Quartus can infer single-clock simple dual-port
+// RAMs. Delay bank selection and the erase bypass with the registered read.
+wire draw = buf_wr && buf_data[3:0]!=4'hf;
+wire [8:0] read_addr = erase ? last_h : hdf;
+wire [DW-1:0] pixels[0:1];
+reg read_bank, erased;
+always @(posedge clk) begin
+    read_bank <= ~vdump;
+    erased    <= erase;
+end
+wire [DW-1:0] pre_pxl = erased ? {DW{1'b1}} : pixels[read_bank];
 
-jtframe_dualwr_ram #(.DW(DW), .AW(10)) u_line(
-    .clk0   ( clk       ),
-    .clk1   ( clk       ),
-    // Port 0: write
-    .data0  ( buf_data  ),
-    .addr0  ( addr0     ),
-    .we0    ( wr1       ),
-    // Port 1: read and erase
-    .data1  ( {DW{1'b1}}),
-    .addr1  ( addr1     ),
-    .we1    ( erase     ),
-    .q1     ( pre_pxl   )
-);
+genvar b;
+generate for (b=0; b<2; b=b+1) begin : line_bank
+    wire drawing = vdump == b;
+    jtframe_dual_ram #(.DW(DW), .AW(9)) u_line(
+        .clk0   ( clk ),
+        .data0  ( drawing ? buf_data : {DW{1'b1}} ),
+        .addr0  ( drawing ? buf_addr : last_h ),
+        .we0    ( drawing ? draw : erase ),
+        .q0     (),
+        .clk1   ( clk ),
+        .addr1  ( read_addr ),
+        .data1  ( {DW{1'b0}} ),
+        .we1    ( 1'b0 ),
+        .q1     ( pixels[b] )
+    );
+end endgenerate
 
 always @(posedge clk) begin
     if( pxl_cen ) begin

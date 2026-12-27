@@ -121,7 +121,7 @@ def main():
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
         run(jtframe, "mra", *CORES, "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
             "--path", scratch)
-        for patch in ("target.patch", "sdram/de25.patch"):
+        for patch in ("target.patch", "sdram/de25.patch", "sprites.patch"):
             for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):
                 (scratch / name).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(ROOT / name, scratch / name)

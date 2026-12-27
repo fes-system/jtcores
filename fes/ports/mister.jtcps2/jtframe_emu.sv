@@ -72,7 +72,7 @@ wire [1:0] dial_x, dial_y;
 
 ////////////////////   CLOCKS   ///////////////////
 
-wire clk_sys, clk_rom, clk96, clk48, clk24, clk_dq;
+wire clk_sys, clk_rom, clk96, clk48, clk24, clk_dq, clk_lock;
 wire game_rst, game_service, game_tilt, rst, rst_n;
 wire clk_pico;
 wire pxl2_cen, pxl_cen;
@@ -92,16 +92,25 @@ jtframe_sync u_sync(
 // The phase-shifted output is exclusively the shell's SDRAM capture clock.
 pll pll (
     .refclk(CLK_50M), .rst(1'b0), .locked(pll_locked),
-    .outclk_0(clk96), .outclk_1(clk_dq), .outclk_2(clk48), .outclk_3(clk24)
+    .outclk_0(clk96), .outclk_1(clk_dq), .outclk_2(clk48), .outclk_3(clk24),
+    .outclk_4(clk_lock)
 );
 
-// FES: assert reset immediately if the IOPLL loses lock, even if its clocks
-// stop. Release only after two core edges, including at initial power-up.
+// FES: lock can drop even when the PLL clocks stop. Assert both stages
+// asynchronously. Qualify release at 6 MHz first, then at 96 MHz. Both
+// transfers stay timed: the closest setup edges are 6.667 ns apart from
+// 50 to 6 MHz and a full 10.417 ns apart from 6 to 96 MHz.
+(* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
+reg [1:0] lock_stable = 0;
+always @(posedge clk_lock or negedge pll_locked) begin
+    if (!pll_locked) lock_stable <= 0;
+    else             lock_stable <= {lock_stable[0], 1'b1};
+end
 (* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
 reg [1:0] lock_ready = 0;
-always @(posedge clk96 or negedge pll_locked) begin
-    if (!pll_locked) lock_ready <= 0;
-    else             lock_ready <= {lock_ready[0], 1'b1};
+always @(posedge clk96 or negedge lock_stable[1]) begin
+    if (!lock_stable[1]) lock_ready <= 0;
+    else                 lock_ready <= {lock_ready[0], 1'b1};
 end
 
 reg ph24=0;
