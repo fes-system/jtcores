@@ -52,3 +52,19 @@ count = 1
 minimum = 0
 match = { 0 = '<emu>u_game\|u_game\|u_sound\|u_adpcm\|u_serial\|u_cnt\|bits', 1 = '-1', 3 = '42' }
 qualifier = "Area advisory. The four enabled stages in jt6295_serial hold the per-channel stop address, counter, attenuation and busy bit. Removing a stage would present the wrong channel state to the decoder."
+
+# Quartus implements both polarities of registered data selectors using
+# synchronous clears. Only the named register banks and SCLR pins apply.
+[[basis]]
+rule = "LNT-30023"
+name = "cps1-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "LNT-30023"
+name = "cps1-tile-bank-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_mmr\|regs\[144\]', 1 = '<emu>u_game\|u_game\|u_video\|u_scroll\|u_tilemap\|u_mapper1\|bank_[ab]\[[0-3]\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_video\|u_scroll\|u_tilemap\|u_mapper1\|bank_[ab]\[[0-3]\]\|SCLR' }
+qualifier = "MMR bit 144 is bit zero of the six-bit game selector. The tile mapper chooses four-bit bank_a and bank_b values from the game table. Both polarities of this data bit can select a zero, implemented as a synchronous clear."

@@ -68,3 +68,12 @@ minimum = 0
 count = 1
 match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '1536', 2 = '7\.5', 3 = '<emu>u_game\|u_game\|u_video\|u_pal\|u_lut\|mem_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
 qualifier = "Capacity advisory for the 256-entry palette brightness lookup. Quartus maps 1,536 bits of the lookup table into a single M20K."
+
+# Quartus implements both polarities of registered data selectors using
+# synchronous clears. Only the named register banks and SCLR pins apply.
+[[basis]]
+rule = "LNT-30023"
+name = "cps2-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
