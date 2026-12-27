@@ -23,9 +23,9 @@ module jtframe_pole #(parameter
     output     signed [WS+HIGHPASS-1:0] sout
 );
 
-localparam [WS-1:0] ONE={ {WS-WA-1{1'b0}}, 1'b1, {WA{1'b0}}};
 reg signed [WS  :0] insum, full_out, fmux;
-reg signed [WS-1:0] sin_l, factor;
+reg signed [WS-1:0] sin_l;
+reg signed [2*WS-1:0] wide_in;
 
 wire signed [   WS-1:0] aext = { {WS-WA{1'b0}}, a };
 reg  signed [ 2*WS-1:0] prod, last_prod, sum;
@@ -49,10 +49,13 @@ endgenerate
 
 always @(*) begin
     insum  = {sin[WS-1],sin}+{sin_l[WS-1],sin_l};
-    factor = sample ? (ONE-aext) : aext;
     fmux   = sample ? insum : full_out;
-    prod   = factor * fmux;
-    sum    = last_prod + prod;  // using 2*WS for less rounding error
+    // Use the same coefficient on both phases. On the sample tick
+    // (1-a)*insum = (insum << WA) - a*insum in the full product width.
+    // Avoid the zero-width padding in ONE at WS=16, WA=15 on DE25.
+    wide_in = {{WS-1{insum[WS]}},insum};
+    prod    = aext * fmux;
+    sum     = last_prod + (wide_in <<< WA) - prod;
 end
 
 always @(posedge clk) begin
