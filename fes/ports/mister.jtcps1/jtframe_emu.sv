@@ -95,9 +95,14 @@ pll pll (
     .outclk_0(clk96), .outclk_1(clk_dq), .outclk_2(clk48), .outclk_3(clk24)
 );
 
-// Guarantee initial SDRAM reset even if lock precedes the first core clock.
-(* async_reg = "true" *) reg [1:0] lock_ready = 0;
-always @(posedge clk96) lock_ready <= {lock_ready[0], pll_locked};
+// FES: assert reset immediately if the IOPLL loses lock, even if its clocks
+// stop. Release only after two core edges, including at initial power-up.
+(* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
+reg [1:0] lock_ready = 0;
+always @(posedge clk96 or negedge pll_locked) begin
+    if (!pll_locked) lock_ready <= 0;
+    else             lock_ready <= {lock_ready[0], 1'b1};
+end
 
 reg ph24=0;
 always @(posedge clk24) ph24 <= ~ph24;

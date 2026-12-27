@@ -1,2 +1,46 @@
-# No port-specific signoff exceptions.
+# Low-severity mixed reset/enable fanout advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
 version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps1-sound-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|rst_snd\[3\]' }
+qualifier = "jtcps1_game delays reset by four clocks before clearing the sound CPU and gating the audio bus latches."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps1-video-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|rst_video' }
+qualifier = "jtcps1_game registers rst96 for the video block. This resets the tile mapper and controls DMA and sprite drawing."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps1-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The main CPU bus logic uses this to clear chip selects and gate transactions."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps1-memory-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst96_h' }
+qualifier = "jtframe_rsthold registers the reset and hold request in the 96 MHz domain for the video RAM and EEPROM state machines."
+
+[[basis]]
+rule = "LNT-30010"
+name = "cps1-eeprom-select"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_mmr\|scs', 1 = '--', 4 = '0' }
+qualifier = "The registered EEPROM select clears serial transaction state and enables serial output in jt9346. It drives no asynchronous clears."

@@ -59,7 +59,7 @@ def project(core, scratch, jtframe, out):
     shutil.copytree(FES / "sdram/rtl", out / "rtl")
     (out / "fes").mkdir()
     shutil.copyfile(FES / "sdram/sdram.toml", out / "fes/sdram.toml")
-    shutil.copyfile(FES / "signoff.toml", out / "fes/signoff.toml")
+    shutil.copyfile(FES / f"{core}-signoff.toml", out / "fes/signoff.toml")
     shutil.copyfile(FES / f"{core}.toml", out / "fes/port.toml")
     paths = []
     for line in (work / "files").read_text().splitlines():

@@ -61,6 +61,19 @@ module transfer_tb;
         $display("PASS native raster 384 x 224");
     endtask
     initial begin
+        // Lose lock between core edges. Assertion must not require a clock;
+        // deassertion must take two edges once the PLL is ready again.
+        repeat (8) @(negedge dut.clk96);
+        if (!dut.lock_ready[1]) $fatal(1, "initial PLL lock");
+        force dut.pll_locked = 0;
+        #100;
+        if (dut.lock_ready != 0) $fatal(1, "PLL lock loss");
+        release dut.pll_locked;
+        @(negedge dut.clk96);
+        if (dut.lock_ready != 1) $fatal(1, "first PLL edge");
+        @(negedge dut.clk96);
+        if (dut.lock_ready != 3) $fatal(1, "second PLL edge");
+        $display("PASS asynchronous PLL lock loss and two-edge release");
         repeat (64) @(posedge refclk);
         reset = 0;
         repeat (12000) @(negedge clk);
