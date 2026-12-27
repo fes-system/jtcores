@@ -15,9 +15,7 @@ on:
         default: all
   repository_dispatch:
     types: rebuild
-  schedule:
-    - cron: '0 23 * * *' # 11pm local time, including daylight saving time
-      timezone: 'Europe/Madrid'
+  # FES: farm builds and qualification run in FES, without upstream's nightly schedule.
 jobs:
   # Full builds run in the public repository, never in the private mirror.
   check_schedule:

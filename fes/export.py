@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Regenerate the two self-contained DE25 projects using upstream JTFRAME."""
+from pathlib import Path
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+FES = Path(__file__).resolve().parent
+ROOT = FES.parent
+JT = ROOT / "modules/jtframe"
+CORES = ("cps1", "cps2")
+MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16")
+# The shell owns the framebuffer, presentation and capture. The kit sends
+# byte-wide downloads to hps_io instead of notifying a DDR staging address.
+OMIT = {"JTFRAME_MR_DDRLOAD", "JTFRAME_VERTICAL", "MISTER_FB", "JTFRAME_REGRESSION",
+        "JTFRAME_TIMESTAMP", "DATE", "JTFRAME_COMMIT", "JTFRAME_COMMIT_DEC",
+        "CORE_OSD", "SEPARATOR"}
+KINDS = {".v": "VERILOG", ".sv": "SYSTEMVERILOG", ".vhd": "VHDL",
+         ".vh": "VERILOG_INCLUDE", ".inc": "VERILOG_INCLUDE",
+         ".hex": "HEX", ".mem": "MIF"}
+
+
+def run(*cmd, cwd=ROOT):
+    return subprocess.run(cmd, check=True, cwd=cwd, text=True, stdout=subprocess.PIPE).stdout
+
+
+def macros(lines):
+    # Select JTFRAME’s M20K RAM inference path for the DE25.
+    result = {"JTFRAME_NO_DB15": "1", "FAMILY_AGILEX5": "1"}
+    for line in lines.splitlines():
+        match = re.fullmatch(r'set_global_assignment -name VERILOG_MACRO "(\w+)=(.*)"', line)
+        if not match:
+            raise ValueError(f"unrecognised JTFRAME macro {line!r}")
+        name, value = match.groups()
+        if name not in OMIT:
+            result[name] = value or "1"
+    for name, value in {"FAMILY_AGILEX5": "1", "JTFRAME_SDRAM96": "1", "JTFRAME_180SHIFT": "1",
+                        "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
+                        "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64"}.items():
+        if result.get(name) != value:
+            raise ValueError(f"review DE25 adapter for {name}")
+    return "".join(f'set_global_assignment -name VERILOG_MACRO "{k}={v}"\n'
+                   for k, v in sorted(result.items()))
+
+
+def project(core, scratch, jtframe, out):
+    work = scratch / core
+    work.mkdir()
+    run(jtframe, "msg", core, cwd=work)
+    run(jtframe, "mem", core, "-t", "mister", "--local", "--nodbg", cwd=work)
+    run(jtframe, "files", "plain", core, "-t", "mister", "--local", cwd=work)
+    defines = run(jtframe, "cfgstr", core, "-t", "mister", "--nodbg", "-o", "quartus", cwd=work)
+    out.mkdir(parents=True)
+    (out / "jtframe_emu.qsf").write_text(macros(defines))
+    shutil.copyfile(ROOT / "LICENSE", out / "LICENSE")
+    shutil.copytree(FES / "sdram/rtl", out / "rtl")
+    (out / "fes").mkdir()
+    shutil.copyfile(FES / "sdram/sdram.toml", out / "fes/sdram.toml")
+    shutil.copyfile(FES / f"{core}-signoff.toml", out / "fes/signoff.toml")
+    shutil.copyfile(FES / f"{core}.toml", out / "fes/port.toml")
+    paths = []
+    for line in (work / "files").read_text().splitlines():
+        src = ROOT / line
+        if src.suffix in (".sdc", ".qip"):
+            if src.name not in ("sys.qip", "pll.qip", "pll6000.qip", "sdram_clk96.sdc"):
+                raise ValueError(f"unexpected board dependency: {src}")
+            continue
+        # FX68K is selected. Neither J68 nor the optional cheat CPU is in use.
+        if any(part in src.parts for part in ("j68", "pauloblaze", "cheat")):
+            continue
+        if src.name == "joydb15.v":
+            continue
+        if src.is_relative_to(ROOT) and not src.is_relative_to(work):
+            patched = scratch / src.relative_to(ROOT)
+            if patched.exists():
+                src = patched
+        paths.append(src)
+    paths += [JT / "hdl/inc" / f for f in ("jtframe_common_ports.inc", "jtframe_mem_ports.inc",
+              "jtframe_game_ports.inc", "jtframe_game_instance.v", "jtframe_debug.vh")]
+    paths += [work / "mem_ports.inc", JT / "bin/font0.hex", JT / "hdl/video/logodata.hex",
+              JT / "hdl/video/logomap.hex", ROOT / "cores/cps1/hdl/turbo.vh",
+              ROOT / "cores/cps1/hdl/pal_lut.hex", ROOT / "modules/fx68k/hdl/microrom.mem",
+              ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
+    if core == "cps1":
+        paths += [ROOT / "cores/cps1/ver/video/mappers.inc",
+                  ROOT / "modules/jt6295/hdl/jt6295_up4.hex",
+                  ROOT / "modules/jt6295/hdl/jt6295_up4_soft.hex"]
+    entries = []
+    for src in paths:
+        name = src.name
+        if (out / name).exists():
+            raise ValueError(f"duplicate source {name}")
+        kind = "VERILOG_INCLUDE" if name == "jtframe_game_instance.v" else KINDS[src.suffix]
+        shutil.copyfile(src, out / name)
+        entries.append(f"set_global_assignment -name {kind}_FILE {name}\n")
+    (out / "files.qip").write_text("".join(sorted(entries)))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fes", type=Path, required=True, help="FES repository root")
+    parser.add_argument("--check", action="store_true", help="compare without updating snapshots")
+    args = parser.parse_args()
+    scanner = args.fes.resolve() / "sources/misteross/scripts/port_licenses.py"
+    os.environ.update(JTROOT=str(ROOT), JTFRAME=str(JT), CORES=str(ROOT / "cores"),
+                      MODULES=str(ROOT / "modules"))
+    for name in MODULES:
+        path = ROOT / "modules" / name
+        if (run("git", "rev-parse", "HEAD", cwd=path) != run("git", "rev-parse", f"HEAD:modules/{name}")
+                or run("git", "status", "--porcelain", cwd=path)):
+            raise ValueError(f"need clean pinned modules/{name}")
+    with tempfile.TemporaryDirectory(prefix="de25-jtframe-") as tmp:
+        scratch = Path(tmp)
+        os.environ["JTBIN"] = str(scratch)
+        (scratch / "OWNER").write_text("owner: FES JTFRAME exporter\npurpose: port generation\nwhen: exporter exits\n")
+        jtframe = scratch / "jtframe"
+        run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
+        # Generate the HDL metadata decoders only. No ROM set or MRA output.
+        run(jtframe, "mra", *CORES, "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
+            "--path", scratch)
+        for patch in ("target.patch", "sdram/de25.patch", "sprites.patch"):
+            for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):
+                (scratch / name).parent.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(ROOT / name, scratch / name)
+            run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / patch, cwd=scratch)
+        for core in CORES:
+            dest = FES / "ports" / f"mister.jt{core}"
+            out = scratch / "projects" / dest.name
+            project(core, scratch, jtframe, out)
+            print(run("python3", scanner, "scan", "--tree", out).strip())
+            if args.check:
+                subprocess.run(["diff", "-qr", out, dest], check=True)
+            else:
+                shutil.copytree(out, dest, dirs_exist_ok=True)
+                subprocess.run(["diff", "-qr", out, dest], check=True)
+
+
+if __name__ == "__main__":
+    main()

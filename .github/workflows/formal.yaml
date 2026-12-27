@@ -21,8 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          submodules: true
-          token: ${{ secrets.PAT || github.token }}
+          # FES: all registered formal suites live in this repository.
+          # Avoid unrelated private gitlinks such as modules/jt539.
+          submodules: false
           persist-credentials: false
       - name: Run formal suites
         run: modules/jtframe/bin/formalunit.sh --install --jobs 4 --output "$RUNNER_TEMP/formal"

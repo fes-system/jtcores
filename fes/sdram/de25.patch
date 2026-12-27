@@ -1,0 +1,255 @@
+--- a/modules/jtframe/hdl/sdram/jtframe_sdram64.v
++++ b/modules/jtframe/hdl/sdram/jtframe_sdram64.v
+@@ -28,7 +28,7 @@
+               BA3_AUTOPRECH=0,
+ 
+               MISTER =1,     // shorts dqm to address bus 12/11 signals
+-              RFSHCNT=9,     // 8192 every 64ms or 1 every 7.8us ~ 8.2 per line (15kHz)
++              RFSHCNT=3,     // FES: 3 refreshes per 1536 clocks (16 us) at 96 MHz
+               BAPRIO =1      // Bank requests are handled with higher priority to bank 0
+                              // and lower to to bank 3
+ )(
+@@ -75,13 +75,10 @@
+     output reg    [3:0] dst,
+     output reg    [3:0] dok,
+     output reg    [3:0] rdy,
+-    output reg   [15:0] dout,
++    output wire  [15:0] dout, // FES: registered in fes_sdram_capture
+ 
+     // SDRAM interface
+-    // SDRAM_A[12:11] and SDRAM_DQML/H are controlled in a way
+-    // that can be joined together thru an OR operation at a
+-    // higher level. This makes it possible to short the pins
+-    // of the SDRAM, as done in the MiSTer 128MB module
++    // FES: DE25's SDRAM_A[12:11] and byte masks are separate pins.
+     inout       [15:0]  sdram_dq,       // SDRAM Data bus 16 Bits
+     `ifdef VERILATOR // sdram_dq is used as input-only in Verilator sims
+     output reg  [15:0]  sdram_din,      // Data to be stored in SDRAM
+@@ -113,7 +110,7 @@
+            CMD_NOP         = 4'b0___1____1____1, // 7
+            CMD_INHIBIT     = 4'b1___0____0____0; // 8
+ 
+-wire  [3:0] br, bact, bx0_cmd, bx1_cmd, bx2_cmd, bx3_cmd, rfsh_cmd,
++wire  [3:0] br, bx0_cmd, bx1_cmd, bx2_cmd, bx3_cmd, rfsh_cmd,
+             ba_dst, ba_dbusy, ba_dbusy64, ba_rdy, ba_dok,
+             init_cmd, next_act, next_cmd, next_dqm, match;
+ wire        rfshing, rfsh_br, noreq, help, next_noreq, next_help, next_rfsh_br;
+@@ -122,7 +119,7 @@
+ reg  [14:0] prio_lfsr;
+ wire [12:0] bx0_a, bx1_a, bx2_a, bx3_a, init_a, next_a, rfsh_a,
+             ba0_row, ba1_row, ba2_row, ba3_row;
+-wire [ 1:0] next_ba, prio;
++wire [ 1:0] next_ba, prio, init_ba;
+ wire [15:0] din;
+ 
+ wire [AW-1:0] ba0_addr_l, ba1_addr_l, ba2_addr_l, ba3_addr_l;
+@@ -139,16 +136,17 @@
+ 
+ reg         rfsh_bg;
+ reg  [ 1:0] dqm;
+-wire [ 1:0] mask_mux, wr_mask, act_row, a_hi, oth_a;
+-wire        prog_busy, pre_br, oth_act;
++wire [ 1:0] mask_mux;
++wire        prog_busy, pre_br;
+ 
+ assign {sdram_ncs, sdram_nras, sdram_ncas, sdram_nwe } = cmd;
+-assign {sdram_dqmh, sdram_dqml} = MISTER ? sdram_a[12:11] : dqm;
++// FES: DE25's DQM pins are separate from the row address.
++assign {sdram_dqmh, sdram_dqml} = dqm;
+ assign sdram_cke = 1;
+ assign wr_cycle    = |wr_busy;
+ 
+ assign {next_ba, next_cmd, next_a } =
+-                        init ? { 2'd0, init_cmd, init_a } : (
++                        init ? { init_ba, init_cmd, init_a } : (
+                       rfshing? { 2'd0, rfsh_cmd, rfsh_a } : (
+                       prog_en? { prog_ba, pre_cmd, pre_a} : (
+                        bg[3] ? { 2'd3, bx3_cmd, bx3_a } : (
+@@ -156,16 +154,6 @@
+                        bg[1] ? { 2'd1, bx1_cmd, bx1_a } :
+                                { 2'd0, bx0_cmd, bx0_a } )))));
+ 
+-// SDRAM_A[12:11] for MiSTer: only the granted bank can send ACTIVE, so its row
+-// is picked by its own ACTIVE command rather than by next_cmd
+-assign bact     = { bx3_cmd==CMD_ACTIVE, bx2_cmd==CMD_ACTIVE, bx1_cmd==CMD_ACTIVE, bx0_cmd==CMD_ACTIVE };
+-assign act_row  = ({2{bact[0]}} & bx0_a[12:11]) | ({2{bact[1]}} & bx1_a[12:11]) |
+-                  ({2{bact[2]}} & bx2_a[12:11]) | ({2{bact[3]}} & bx3_a[12:11]);
+-assign oth_act  = init ? init_cmd==CMD_ACTIVE : rfshing ? rfsh_cmd==CMD_ACTIVE : pre_cmd==CMD_ACTIVE;
+-assign oth_a    = init ? init_a[12:11] : rfshing ? rfsh_a[12:11] : pre_a[12:11];
+-assign wr_mask  = wr_cycle ? mask_mux : 2'd0;
+-assign a_hi     = (init | rfshing | prog_en) ? (oth_act ? oth_a : wr_mask) :
+-                  (|bact ? act_row : wr_mask);
+ assign prio     = prio_lfsr[1:0];
+ assign mask_mux = prog_en ? prog_dsn :
+                   (bg[3] && BA3_WEN) ? ba3_dsn :
+@@ -181,8 +169,10 @@
+ `endif
+ 
+ `ifndef VERILATOR
+-reg  [15:0] dq_pad;
+-assign sdram_dq = dq_pad;
++// FES: register the output enable separately from the driven word.
++reg [15:0] dq_pad;
++reg dq_oe = 0;
++assign sdram_dq = dq_oe ? dq_pad : 16'hzzzz;
+ `endif
+ 
+ always @(negedge clk) begin
+@@ -195,7 +185,10 @@
+              (bg[2] && BA2_WEN) ? ba2_din :
+              (bg[1] && BA1_WEN) ? ba1_din : ba0_din;
+ 
+-always @(posedge clk_dq) dout <= sdram_dq;
++// FES: use the shell's timed DE25 input registers at 96 MHz.
++fes_sdram_capture #(.FALLING(0)) u_fes_capture (
++    .clock(clk), .capture_clock(clk_dq), .SDRAM_DQ(sdram_dq), .data(dout)
++);
+ 
+ always @(posedge clk) begin
+     dst      <= ba_dst;
+@@ -217,16 +210,13 @@
+     wr_l <= wr_aux & ~ba_rdy;
+ 
+ `ifndef VERILATOR
+-    dq_pad <= wr_cycle ? (prog_en ? prog_din : din) : 16'hzzzz;
++    dq_oe <= wr_cycle;
++    dq_pad <= prog_en ? prog_din : din;
+ `else
+     sdram_din <= prog_en ? prog_din : din;
+ `endif
+-    if( MISTER ) begin
+-        sdram_a[12:11] <= a_hi;
+-    end else begin
+-        sdram_a[12:11] <= next_a[12:11];
+-        dqm <= wr_cycle ? mask_mux : 2'd0;
+-    end
++    sdram_a[12:11] <= next_a[12:11];
++    dqm <= wr_cycle ? mask_mux : 2'd0;
+ end
+ 
+ // registered versions of the wide terms that the bank commands depend on
+@@ -286,6 +276,7 @@
+     .init       ( init      ),
+     .chip       (           ),
+     .cmd        ( init_cmd  ),
++    .ba         ( init_ba   ), // FES: load EMRS after MRS
+     .sdram_a    ( init_a    )
+ );
+ 
+--- a/modules/jtframe/hdl/sdram/jtframe_sdram64_bank.v
++++ b/modules/jtframe/hdl/sdram/jtframe_sdram64_bank.v
+@@ -68,9 +68,13 @@
+            // AUTOPRECH 1+2(1)
+            PRE_ACT = HF ? 2:1,
+            ACT     = PRE_ACT+1,
+-           PRE_RD  = PRE_ACT + (HF ? 2:1),
++           // FES: at 96 MHz an auto-precharged WRITE needs 3 clocks
++           // from ACT plus 2 tWR to meet the DE25 chip's 42 ns tRAS.
++           PRE_RD  = PRE_ACT + (HF ? (AUTOPRECH ? 3 : 2) : 1),
+            READ    = PRE_RD+1,
+-           DST     = READ + (SHIFTED==1 ? 1 : 2) ,
++           // FES: CAS 3 plus DE25 pin capture. The top registers DST,
++           // DOK and RDY once more, aligned to data at READ + 5.
++           DST     = READ + 4,
+            DTICKS  = BURSTLEN==64 ? 4 : (BURSTLEN==32?2:1),
+            BUSY    = DST+(DTICKS-1),
+            RDY     = DST + (BALEN==16 ? 0 : (BALEN==32? 1 : 3)),
+--- a/modules/jtframe/hdl/sdram/jtframe_sdram64_init.v
++++ b/modules/jtframe/hdl/sdram/jtframe_sdram64_init.v
+@@ -13,6 +13,7 @@
+     output   reg        init,
+     output   reg        chip,
+     output   reg  [3:0] cmd,
++    output   reg  [1:0] ba, // FES: distinguish mode and extended mode
+     output   reg [12:0] sdram_a
+ );
+ 
+@@ -43,6 +44,7 @@
+         init_st  <= 3'd0;
+         init_cmd <= CMD_NOP;
+         // SDRAM pins
++        ba       <= 0;
+         cmd      <= CMD_NOP;
+         sdram_a  <= 13'd0;
+     end else if( init ) begin
+@@ -52,7 +54,7 @@
+             cmd      <= init_cmd;
+         end else begin
+             sdram_a  <= 13'd0;
+-            if(!init_st[2]) init_st <= init_st+3'd1;
++            init_st <= init_st+3'd1;
+             case(init_st)
+                 3'd0: begin
+                     init_cmd   <= CMD_PRECHARGE;
+@@ -69,10 +71,18 @@
+                 end
+                 3'd3: begin
+                     init_cmd <= CMD_LOAD_MODE;
+-                    sdram_a  <= {10'b00_1_00_010_0,BURSTLEN==64?3'b010:(BURSTLEN==32?3'b001:3'b000)}; // CAS Latency = 2, burst = 1-4
++                    // FES: CAS 3 at 96 MHz on the DE25, single writes.
++                    sdram_a  <= {10'b000_1_00_011_0,BURSTLEN==64?3'b010:(BURSTLEN==32?3'b001:3'b000)};
+                     wait_cnt <= 14'd3;
+                 end
+                 3'd4: begin
++                    // FES: full drive, full array refresh on IS42VM16320G.
++                    ba       <= 2'b10;
++                    init_cmd <= CMD_LOAD_MODE;
++                    wait_cnt <= 14'd3;
++                end
++                3'd5: begin
++                    ba <= 0;
+                     if( XL && !chip ) begin
+                         chip     <= 1;
+                         init_st  <= 3'd0;
+--- a/modules/jtframe/hdl/sdram/jtframe_sdram64_rfsh.v
++++ b/modules/jtframe/hdl/sdram/jtframe_sdram64_rfsh.v
+@@ -24,7 +24,8 @@
+ // HF=0 -> 60MHz  (16.67ns)
+ // HF=1 -> 100MHz (10ns)
+ 
+-localparam STW  = 3+7-(HF==1? 0 : 4),
++// FES: keep eight whole clocks after the final refresh (tRFC = 80 ns).
++localparam STW  = HF ? 11 : 6,
+            RFRSH= HF?2:1;
+ 
+ localparam CW=6;
+@@ -58,10 +59,12 @@
+ wire   [CW:0] next_cnt;
+ wire          add_period = start && !last_start;
+ wire          completed = st[STW-1] && cnt!=0;
+-wire [CW-1:0] credits = help || next_cnt[CW] ? {CW{1'b1}} : next_cnt[CW-1:0];
++wire [CW-1:0] credits = next_cnt[CW] ? {CW{1'b1}} : next_cnt[CW-1:0];
+ 
+ assign next_cnt  = {1'b0, cnt} + RFSHCNT[CW-1:0];
+-assign next_help = next_cnt[CW:CW-1]!=0 && (next_cnt[CW] || help);
++// FES: continuously busy banks must yield before tRAS(max) and the
++// refresh budget expire. Drain the small batch even under sustained load.
++assign next_help = cnt != 0;
+ assign next_br   = !bg && ((cnt!=0 && !rfshing) || br);
+ 
+ always @(posedge clk) begin
+@@ -75,14 +78,12 @@
+         help    <= 0;
+         last_start <= 0;
+     end else begin
+-        // Forces a refresh if we have built up too much debt
+-        // at least half the debt must go before help is cleared
+         help <= next_help;
+         br   <= next_br;
+ 
+         last_start <= start;
+         if( add_period )
+-            cnt <= credits - completed;
++            cnt <= credits - {{CW-1{1'b0}}, completed};
+         else if( completed )
+             cnt <= cnt - 1'd1;
+         if( cnt!=0 && !rfshing ) st <= 1;
+@@ -93,7 +94,7 @@
+         if( st[STW-1] ) begin
+             if( cnt!=0 ) begin
+                 if( XL ) chip <= ~chip;
+-                if( !noreq ) begin
++                if( !noreq || cnt == 1 ) begin
+                     rfshing <= 0;
+                 end else  begin
+                     st <= ONE << RFRSH; // do another refresh cycle as there are no requests

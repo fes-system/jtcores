@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Exercise the patched CPS controllers against the FES board model.
+set -euo pipefail
+sdram=$(cd "$(dirname "$0")" && pwd)
+jt=$(cd "$sdram/../.." && pwd)
+oss=$(cd "${1:?pass the FES checkout}/sources/misteross" && pwd)
+work=$(mktemp -d "${2:-/tmp}/jtframe-sdram.XXXXXX")
+printf 'owner: JTFRAME / FES SDRAM test\npurpose: Verilator build\nexpires: %s\n' "$(date -u +%F)" > "$work/OWNER"
+echo "SDRAM simulation in $work"
+cd "$work"
+hdl=modules/jtframe/hdl
+mkdir -p "$hdl/sdram"
+cp "$jt/$hdl/sdram"/jtframe_sdram64*.v "$hdl/sdram/"
+patch -p1 < "$sdram/de25.patch"
+for width in 22 23; do
+    mkdir "obj-$width"
+    cp OWNER "obj-$width/"
+    verilator --binary --timing -j 4 -UVERILATOR --timescale 1ps/1ps \
+        --Mdir "obj-$width" --top-module sdram_tb -GAW="$width" \
+        -DJTFRAME_SDRAM96 -DJTFRAME_180SHIFT=1 -DJTFRAME_SHIFT=1 \
+        -DJTFRAME_BA0_AUTOPRECH=1 -DJTFRAME_BA0_LEN=64 \
+        -DJTFRAME_BA2_LEN=64 -DJTFRAME_BA3_LEN=64 \
+        "$oss/cores/fes-common/sim/sdram/fes_sdram_chip.v" \
+        "$oss/boards/de25nano/mister_shell/sys/fes_sdram_capture.v" \
+        "$jt/$hdl/jtframe_board_sdram.v" "$hdl/sdram"/jtframe_sdram64*.v \
+        "$sdram/sdram_tb.sv"
+    timeout 90 "obj-$width/Vsdram_tb"
+done

@@ -1,0 +1,72 @@
+# Capcom CPS-1 and CPS-2 on the FES DE25
+
+These experimental projects use JTFRAME's MiSTer target, the upstream game
+RTL and its memory and sound generators. Neither project includes game media.
+Use matching JTCPS1 or JTCPS2 MRA metadata with your own arcade ROM sets.
+On DE25 Linux the MRA's RBF name selects `mister.jtcps1` or `mister.jtcps2`. FES streams
+parts to the core and uses the MRA's controller labels and DIP settings.
+
+## Reproduce the projects
+
+Use a clean checkout of this fork and a sibling FES checkout with shared-fork
+support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff. The test benches use Verilator 5 and a C++ compiler.
+
+```sh
+git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
+python3 fes/export.py --fes ../fes --check
+bash fes/sdram/test.sh ../fes
+bash fes/sim/test.sh ../fes
+bash fes/diagnostic/test.sh ../fes
+```
+
+Omit `--check` to refresh both exports. Review any obsolete file reported
+by diff and remove it from the affected snapshot. Commit the generated trees
+with their inputs. The build farm reads only the selected directory in
+`fes/ports/`. This keeps the original modules at their gitlink commits and
+avoids running a fork's build scripts or following symlinks on the farm.
+The licence record includes the headers, initialisation files and generated
+HDL. The four submodules and the parent carry GPL version 3 licence texts.
+
+## Adapter
+
+* `target.patch` adapts the MiSTer top to the shell's `emu` ports and
+  `hps_io`. Status bit 0 holds the game in reset during file transfers.
+  The downloader remains active. A byte in transit and an outstanding
+  SDRAM write both stall the next host word, including during refresh.
+  The shell receives the native 384 × 224 image with the original sync
+  timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports
+  signed stereo audio. The alternate DDR address loader and DB15 are unused.
+* `sdram/de25.patch` gives the board independent byte masks, CAS 3,
+  an extended mode write, a registered output enable and bounded refresh.
+  One PLL uses the board's 50 MHz pin. The controller runs at 96 MHz,
+  with a separate 96 MHz capture phase and 48 and 24 MHz machine clocks.
+  A fifth output at 6 MHz qualifies the IOPLL lock before releasing reset
+  at 96 MHz. Both stages assert asynchronously and release on clock edges.
+  The shell derives the pin timing from each project's `fes/sdram.toml`.
+  JTFRAME uses its Agilex 5 M20K path for internal RAM.
+  The exported FX68K nano-ROM matches the nine-bit Quartus MIF depth.
+  A separate simulation checks the original 336 words and 176 zero-filled
+  entries against the synthesis implementation.
+  The model exercises the two address widths on one chip, including
+  byte writes, all four banks and a full refresh window.
+* `sprites.patch` splits the sprite line buffer into two opposite banks
+  for drawing and erasing. The CPS-2 coordinate RAM uses the frame write
+  port during reset. Registered bypasses preserve same-cycle write data
+  while allowing Quartus to infer simple dual-port RAMs.
+  The sprite bench compares the exports with the unmodified upstream
+  memories every cycle, including both flips, three frame transfers and
+  short and full resets.
+* `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
+  into both projects. It checks controllers, header and payload byte order,
+  masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,
+  reset and the active raster. The simulated PLL and upstream simulation versions of the
+  CPUs are only for this test. No gameplay or audio quality can be inferred
+  from synthetic input.
+* The [original CPS-1 diagnostic](diagnostic/README.md) runs its 68000
+  program from SDRAM and changes the backdrop in response to both pads.
+  It is a standalone MRA that requires no external ROMs.
+* Each project uses the same generic MiSTer shell producer. Check the
+  metadata, licences, clock plan and reviewed tables separately. A trial fit
+  needs Quartus Pro 26.3 through the FES scheduler. Only a pin on the
+  protected `fes` branch can produce an installable package. A trial fit
+  provides no kit qualification.
