@@ -1,0 +1,57 @@
+version = 1
+source = "jtcores"
+cores = ["mister.jtcps1", "mister.jtcps2"]
+
+[[tested]]
+title = "Final Fight"
+release = "World, set 1"
+kind = "game"
+core_id = "mister.jtcps1"
+board = "de25-nano"
+result = "has-problems"
+known_issues = "Audio crackles or stutters in the DE25 network monitor."
+date = "2026-12-27"
+tested = "Inserted credits, chose Cody and moved along the first street."
+commit = "969e51bf7f78c8337386cc75638c82fb8b124f9b"
+package = "eed712e3db438e376708ef943a6a73245cb63aa0847d3fdc1a3201fca766e7d2"
+evidence = "https://github.com/fes-system/fes/pull/1408"
+
+[[tested]]
+title = "Street Fighter II The World Warrior"
+release = "World 910522"
+kind = "game"
+core_id = "mister.jtcps1"
+board = "de25-nano"
+result = "has-problems"
+known_issues = "Audio sounds distorted and the level meters reach the red zone in the DE25 network monitor."
+date = "2026-12-27"
+tested = "Selected E. Honda and played the opening round against Chun-Li."
+commit = "969e51bf7f78c8337386cc75638c82fb8b124f9b"
+package = "eed712e3db438e376708ef943a6a73245cb63aa0847d3fdc1a3201fca766e7d2"
+evidence = "https://github.com/fes-system/fes/pull/1408"
+
+[[tested]]
+title = "Marvel vs. Capcom Clash of Super Heroes"
+release = "Europe 980123"
+kind = "game"
+core_id = "mister.jtcps2"
+board = "de25-nano"
+result = "playable"
+date = "2026-12-27"
+tested = "Picked a team, selected the mode and speed and played the start of the first match. Audio sounded good over the network monitor."
+commit = "969e51bf7f78c8337386cc75638c82fb8b124f9b"
+package = "d5428fd24b37db3fd8f35d9a74f2922e2f81f40a13192e2056d0ee6eb441af35"
+evidence = "https://github.com/fes-system/fes/pull/1408"
+
+[[tested]]
+title = "Progear"
+release = "USA 010117"
+kind = "game"
+core_id = "mister.jtcps2"
+board = "de25-nano"
+result = "playable"
+date = "2026-12-27"
+tested = "Selected a pilot and gunner, flew into the opening stage and fired at enemies. Audio sounded good over the network monitor."
+commit = "969e51bf7f78c8337386cc75638c82fb8b124f9b"
+package = "d5428fd24b37db3fd8f35d9a74f2922e2f81f40a13192e2056d0ee6eb441af35"
+evidence = "https://github.com/fes-system/fes/pull/1408"
