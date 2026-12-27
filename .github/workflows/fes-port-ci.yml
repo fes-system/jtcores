@@ -77,3 +77,4 @@ jobs:
           export PATH="$RUNNER_TEMP/fes-verilator/bin:$PATH"
           bash fes/sdram/test.sh .fes-tools
           bash fes/sim/test.sh .fes-tools
+          bash fes/diagnostic/test.sh .fes-tools

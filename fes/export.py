@@ -28,7 +28,8 @@ def run(*cmd, cwd=ROOT):
 
 
 def macros(lines):
-    result = {"JTFRAME_NO_DB15": "1"}
+    # Select JTFRAME’s M20K RAM inference path for the DE25.
+    result = {"JTFRAME_NO_DB15": "1", "FAMILY_AGILEX5": "1"}
     for line in lines.splitlines():
         match = re.fullmatch(r'set_global_assignment -name VERILOG_MACRO "(\w+)=(.*)"', line)
         if not match:
@@ -36,7 +37,7 @@ def macros(lines):
         name, value = match.groups()
         if name not in OMIT:
             result[name] = value or "1"
-    for name, value in {"JTFRAME_SDRAM96": "1", "JTFRAME_180SHIFT": "1",
+    for name, value in {"FAMILY_AGILEX5": "1", "JTFRAME_SDRAM96": "1", "JTFRAME_180SHIFT": "1",
                         "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
                         "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64"}.items():
         if result.get(name) != value:
