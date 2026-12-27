@@ -95,6 +95,10 @@ pll pll (
     .outclk_0(clk96), .outclk_1(clk_dq), .outclk_2(clk48), .outclk_3(clk24)
 );
 
+// Guarantee initial SDRAM reset even if lock precedes the first core clock.
+(* async_reg = "true" *) reg [1:0] lock_ready = 0;
+always @(posedge clk96) lock_ready <= {lock_ready[0], pll_locked};
+
 reg ph24=0;
 always @(posedge clk24) ph24 <= ~ph24;
 
@@ -282,7 +286,7 @@ u_frame(
     .clk_sys        ( clk_sys        ),
     .clk_rom        ( clk_rom        ),
     .clk_pico       ( clk_pico       ),
-    .pll_locked     ( pll_locked     ),
+    .pll_locked     ( lock_ready[1]  ),
     .ph24           ( ph24           ),
     // interface with microcontroller
     .status         ( status         ),
