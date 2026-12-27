@@ -56,6 +56,13 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   The sprite bench compares the exports with the unmodified upstream
   memories every cycle, including both flips, three frame transfers and
   short and full resets.
+* `audio.patch` keeps the RC filter's multiplier coefficient fixed across
+  the two phases. It computes the input weight as a full-width shift and
+  subtraction. This avoids forming a signed unity constant with zero padding
+  bits in the 16-bit filter with 15 fractional bits. The CPS-1 FM and PCM
+  paths use these filters, as does the final stereo stage on both boards.
+  The pole bench compares the exports with the unmodified JTFRAME filter
+  every clock, including coefficient changes, bypass and both signed limits.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
   into both projects. It checks controllers, header and payload byte order,
   masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,
