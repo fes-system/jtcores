@@ -366,7 +366,30 @@
      output [ 1:0]   buttons,
      // LED
      // Extension port (fake USB3)
-@@ -552,8 +552,20 @@
+@@ -434,18 +434,10 @@
+     .target_info    ( target_info    )
+ );
+ 
+-jtframe_resync u_resync(
+-    .clk        ( clk_sys       ),
+-    .pxl_cen    ( pxl1_cen      ),
+-    .hs_in      ( hs            ),
+-    .vs_in      ( vs            ),
+-    .LVBL       ( LVBL          ),
+-    .LHBL       ( LHBL          ),
+-    .hoffset    ( hoffset       ),
+-    .voffset    ( voffset       ),
+-    .hs_out     ( hs_resync     ),
+-    .vs_out     ( vs_resync     )
+-);
++// FES: the shell uses native timing, without MiSTer CRT position offsets.
++// Forward sync with the same latency as the game blanking and pixels.
++assign hs_resync = hs;
++assign vs_resync = vs;
+ 
+ reg         framebuf_flip;      // extra OSD options for rotation, bit 0 = rotate, bit 1 = flip
+ 
+@@ -552,8 +544,20 @@
  `else
  assign db15_en   = 0;
  assign show_osd  = 0;
@@ -389,7 +412,7 @@
  `endif
  
  `ifdef JTFRAME_SHADOW
-@@ -762,8 +774,29 @@
+@@ -762,8 +766,29 @@
      assign cap_ddr_din      = 64'd0;
  end endgenerate
  
@@ -420,7 +443,7 @@
      .PS2DIV(32),.WIDE(`JTFRAME_MR_FASTIO),.BLKSZ(1)
  ) u_hps_io
  (
-@@ -789,7 +822,7 @@
+@@ -789,7 +814,7 @@
      .ioctl_dout      ( hps_dout       ),
      .ioctl_din       ( hps_din        ),
      .ioctl_index     ( hps_index      ),
@@ -429,7 +452,7 @@
      .ioctl_upload    ( hps_upload     ),
      // NVRAM support
      .ioctl_rd        (                ), // no need
-@@ -807,7 +840,7 @@
+@@ -807,7 +832,7 @@
      .img_readonly    ( img_readonly   ), // output
      .img_size        ( img_size       ), // output
      `endif
@@ -438,7 +461,7 @@
      .joystick_0      ( joyusb_1       ),
      .joystick_1      ( joyusb_2       ),
      .joystick_2      ( joystick3      ),
-@@ -842,7 +875,6 @@
+@@ -842,7 +867,6 @@
      .ioctl_file_ext  (                )
  );
  
@@ -446,7 +469,7 @@
  `ifdef JTFRAME_SAVEGAME
  wire [31:0] sd_lba;
  reg  [ 7:0] sd_buff_din;
-@@ -1263,24 +1295,11 @@
+@@ -1263,24 +1287,11 @@
      crop_size <= (crop_ok & crop_en) ? 10'd216 : 10'd0;
  end
  
@@ -506,16 +529,17 @@
                  .cen1   ( pxl_cen      ),
 --- a/modules/jtframe/target/mister/hdl/jtframe_mister_dwnld.v
 +++ b/modules/jtframe/target/mister/hdl/jtframe_mister_dwnld.v
-@@ -114,7 +114,7 @@
+@@ -114,7 +114,8 @@
  
  // Dip switches through MRA file
  // Support for 32 bits only for now.
 -reg  [ 7:0] dsw[4];
++// FES: use explicit array ranges in this Verilog source for Quartus Pro.
 +reg  [ 7:0] dsw[0:3];
  
  `ifndef SIMULATION
      assign dipsw = {dsw[3],dsw[2],dsw[1],dsw[0]};
-@@ -132,7 +132,7 @@
+@@ -132,7 +133,7 @@
  end
  
  // Cheat

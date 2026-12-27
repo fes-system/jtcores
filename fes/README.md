@@ -3,18 +3,19 @@
 These experimental projects use JTFRAME's MiSTer target, the upstream game
 RTL and its memory and sound generators. Neither project includes game media.
 Use matching JTCPS1 or JTCPS2 MRA metadata with your own arcade ROM sets.
-The MRA's RBF name selects `mister.jtcps1` or `mister.jtcps2`. FES streams
+On DE25 Linux the MRA's RBF name selects `mister.jtcps1` or `mister.jtcps2`. FES streams
 parts to the core and uses the MRA's controller labels and DIP settings.
 
 ## Reproduce the projects
 
 Use a clean checkout of this fork and a sibling FES checkout with shared-fork
-support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff.
+support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff. The two test benches use Verilator 5 and a C++ compiler.
 
 ```sh
 git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
 python3 fes/export.py --fes ../fes --check
 bash fes/sdram/test.sh ../fes
+bash fes/sim/test.sh ../fes
 ```
 
 Omit `--check` to refresh both exports. Review any obsolete file reported
@@ -31,7 +32,8 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   `hps_io`. Status bit 0 holds the game in reset during file transfers.
   The downloader remains active. A byte in transit and an outstanding
   SDRAM write both stall the next host word, including during refresh.
-  CPU HDMI receives the native 384 × 224 image. The shell reports stereo
+  The shell receives the native 384 × 224 image with the original sync
+  timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports stereo
   signed audio. The alternate DDR address loader and DB15 are unused.
 * `sdram/de25.patch` gives the board independent byte masks, CAS 3,
   an extended mode write, a registered output enable and bounded refresh.
@@ -40,6 +42,12 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   The shell derives the pin timing from each project's `fes/sdram.toml`.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
+* `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
+  into both projects. It checks controllers, header and payload byte order,
+  masked SDRAM writes during refresh, volume, DIP settings, reset and the
+  active raster. The simulated PLL and upstream simulation versions of the
+  CPUs are only for this test. No gameplay or audio quality can be inferred
+  from synthetic input.
 * Each project uses the same generic MiSTer shell producer. Check the
   metadata, licences, clock plan and reviewed tables separately. A trial fit
   needs Quartus Pro 26.3 through the FES scheduler. Only a pin on the

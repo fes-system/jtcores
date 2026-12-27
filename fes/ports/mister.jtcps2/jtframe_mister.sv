@@ -434,18 +434,10 @@ jtframe_target_info u_target_info(
     .target_info    ( target_info    )
 );
 
-jtframe_resync u_resync(
-    .clk        ( clk_sys       ),
-    .pxl_cen    ( pxl1_cen      ),
-    .hs_in      ( hs            ),
-    .vs_in      ( vs            ),
-    .LVBL       ( LVBL          ),
-    .LHBL       ( LHBL          ),
-    .hoffset    ( hoffset       ),
-    .voffset    ( voffset       ),
-    .hs_out     ( hs_resync     ),
-    .vs_out     ( vs_resync     )
-);
+// FES: the shell uses native timing, without MiSTer CRT position offsets.
+// Forward sync with the same latency as the game blanking and pixels.
+assign hs_resync = hs;
+assign vs_resync = vs;
 
 reg         framebuf_flip;      // extra OSD options for rotation, bit 0 = rotate, bit 1 = flip
 

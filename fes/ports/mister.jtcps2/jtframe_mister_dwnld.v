@@ -114,6 +114,7 @@ end
 
 // Dip switches through MRA file
 // Support for 32 bits only for now.
+// FES: use explicit array ranges in this Verilog source for Quartus Pro.
 reg  [ 7:0] dsw[0:3];
 
 `ifndef SIMULATION
