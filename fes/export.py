@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the two self-contained DE25 projects using upstream JTFRAME."""
+"""Regenerate the self-contained DE25 projects using upstream JTFRAME."""
 from pathlib import Path
 import argparse
 import os
@@ -11,7 +11,7 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-CORES = ("cps1", "cps2")
+CORES = ("cps1", "cps15", "cps2")
 MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16")
 # The shell owns the framebuffer, presentation and capture. The kit sends
 # byte-wide downloads to hps_io instead of notifying a DDR staging address.
@@ -84,6 +84,8 @@ def project(core, scratch, jtframe, out):
               JT / "hdl/video/logomap.hex", ROOT / "cores/cps1/hdl/turbo.vh",
               ROOT / "cores/cps1/hdl/pal_lut.hex", ROOT / "modules/fx68k/hdl/microrom.mem",
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
+    if core == "cps15":
+        paths.append(ROOT / "cores/cps15/hdl/mappers.inc")
     if core == "cps1":
         paths += [ROOT / "cores/cps1/ver/video/mappers.inc",
                   ROOT / "modules/jt6295/hdl/jt6295_up4.hex",

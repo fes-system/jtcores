@@ -38,7 +38,7 @@ jobs:
         run: |
           git submodule update --init --jobs 4 -- \
             modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
-      - name: Compare both port trees with a fresh export
+      - name: Compare all port trees with a fresh export
         run: python3 fes/export.py --fes .fes-tools --check
 
   simulation:
@@ -70,7 +70,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/fes-verilator
           key: fes-verilator-ubuntu24-${{ runner.arch }}-${{ hashFiles('.fes-tools/scripts/ci_verilator.sh') }}
-      - name: Build and run the two RTL suites
+      - name: Build and run the RTL suites
         run: |
           bash .fes-tools/scripts/ci_verilator.sh "$RUNNER_TEMP/fes-verilator" "$RUNNER_TEMP/fes-verilator-build"
           export VERILATOR_ROOT="$RUNNER_TEMP/fes-verilator/share/verilator"

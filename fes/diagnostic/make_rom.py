@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build a self-contained JTFRAME CPS-1 I/O test, with no external ROMs."""
+"""Build self-contained JTFRAME CPS-1 and CPS-1.5 I/O tests."""
 
 import argparse
 from hashlib import md5
@@ -54,17 +54,27 @@ def program():
     return struct.pack(f"<{len(words)}H", *words).ljust(1024, b"\0")
 
 
-def build(dest, raw, sim):
-    # JTFRAME 64-byte header, 1 KiB of 68000 code and a Z80 DI / HALT.
-    header = struct.pack("<3H", 1, 2, 2).ljust(64, b"\0")
-    rom = (header + program() + b"\xf3\x76").ljust(2048, b"\0")
+def build(dest, raw, sim, *, cps15):
+    # JTFRAME region offsets are in KiB from the end of the 64-byte header.
+    if cps15:
+        # All four regions (audio CPU, samples, graphics, firmware) start
+        # beyond the download. Only the main CPU needs a program here.
+        model, label, stem = "15", "CPS-1.5", "diagnostic15"
+        offsets = struct.pack("<4H", 2, 2, 2, 2)
+        payload = program()
+    else:
+        model, label, stem = "1", "CPS-1", "diagnostic"
+        offsets = struct.pack("<3H", 1, 2, 2)
+        payload = program() + b"\xf3\x76"  # Z80 DI / HALT
+    rom = (offsets.ljust(64, b"\0") + payload).ljust(2048, b"\0")
+    title = f"FES {label} Diagnostic"
     lines = "\n".join("      " + rom[n:n + 32].hex(" ") for n in range(0, len(rom), 32))
     xml = f"""<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Original test ROMs included. Source: fes/diagnostic/make_rom.py -->
 <misterromdescription>
-  <name>FES CPS-1 Diagnostic</name>
-  <setname>fescps1</setname>
-  <rbf>JTCPS1</rbf>
+  <name>{title}</name>
+  <setname>fescps{model}</setname>
+  <rbf>JTCPS{model}</rbf>
   <rotation>horizontal</rotation>
   <buttons names="Action,-,-,-,-,-,Start,Coin" default="A,Start,Select"/>
   <rom index="0" asm_md5="{md5(rom, usedforsecurity=False).hexdigest()}">
@@ -75,11 +85,11 @@ def build(dest, raw, sim):
   <rom index="1"><part>00 72</part></rom>
 </misterromdescription>
 """
-    (dest / "FES CPS-1 Diagnostic.mra").write_text(xml, encoding="ascii", newline="\n")
+    (dest / f"{title}.mra").write_text(xml, encoding="ascii", newline="\n")
     if raw:
-        (dest / "diagnostic.bin").write_bytes(rom)
+        (dest / f"{stem}.bin").write_bytes(rom)
     if sim:
-        (dest / "diagnostic.hex").write_text(rom.hex("\n") + "\n", encoding="ascii", newline="\n")
+        (dest / f"{stem}.hex").write_text(rom.hex("\n") + "\n", encoding="ascii", newline="\n")
 
 
 if __name__ == "__main__":
@@ -88,4 +98,5 @@ if __name__ == "__main__":
     parser.add_argument("--bin", action="store_true", help="also save the raw index 0 download")
     parser.add_argument("--hex", action="store_true", help="also write the simulator's byte stream")
     args = parser.parse_args()
-    build(args.directory, args.bin, args.hex)
+    for cps15 in (False, True):
+        build(args.directory, args.bin, args.hex, cps15=cps15)

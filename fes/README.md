@@ -1,10 +1,20 @@
-# Capcom CPS-1 and CPS-2 on the FES DE25
+# Capcom CPS-1, CPS-1.5 and CPS-2 on the FES DE25
 
 These experimental projects use JTFRAME's MiSTer target, the upstream game
-RTL and its memory and sound generators. Neither project includes game media.
-Use matching JTCPS1 or JTCPS2 MRA metadata with your own arcade ROM sets.
-On DE25 Linux the MRA's RBF name selects `mister.jtcps1` or `mister.jtcps2`. FES streams
-parts to the core and uses the MRA's controller labels and DIP settings.
+RTL and its memory and sound generators. No project includes game media.
+Use your own arcade ROM sets with matching MRA metadata. DE25 Linux uses
+the MRA's RBF name to select the project. FES streams the parts to the
+core and reads the controller labels and settings from the MRA.
+
+| RBF | Project | Sound |
+| --- | --- | --- |
+| JTCPS1 | `mister.jtcps1` | FM and ADPCM |
+| JTCPS15 | `mister.jtcps15` | QSound |
+| JTCPS2 | `mister.jtcps2` | QSound |
+
+CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
+`cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
+Provide the QSound data named by the MRA for games that require it.
 
 ## Reproduce the projects
 
@@ -19,7 +29,7 @@ bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh both exports. Review any obsolete file reported
+Omit `--check` to refresh all three exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
@@ -60,11 +70,11 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   the two phases. It computes the input weight as a full-width shift and
   subtraction. This avoids forming a signed unity constant with zero padding
   bits in the 16-bit filter with 15 fractional bits. The CPS-1 FM and PCM
-  paths use these filters, as does the final stereo stage on both boards.
+  paths use these filters, as does the final stereo stage on all three boards.
   The pole bench compares the exports with the unmodified JTFRAME filter
   every clock, including coefficient changes, bypass and both signed limits.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
-  into both projects. It checks controllers, header and payload byte order,
+  into each project. It checks controllers, header and payload byte order,
   masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,
   reset and the active raster. The simulated PLL and upstream simulation versions of the
   CPUs are only for this test. No gameplay or audio quality can be inferred

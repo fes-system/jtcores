@@ -1,0 +1,28 @@
+version = 1
+core_id = "mister.jtcps15"
+project = "jtframe_emu"
+system = "arcade"
+family_id = "arcade"
+label = "Capcom CPS-1.5"
+description = "Capcom CP System 1.5 hardware via Jotego’s JTFRAME. Requires matching JTCPS15 MRA files, your own arcade ROM sets and QSound data."
+core_class = "arcade"
+standing = "experimental"
+upstream_repo = "https://github.com/jotego/jtcores"
+mirror_branch = "master"
+credits = ["José Tejada (Jotego) and the JTCORES contributors", "Jorge Cwik (FX68K)", "Daniel Wallner (T80)"]
+interfaces = [
+    { id = "fes.mister-shell", major = 1, minor = 12 },
+    { id = "fes.arcade.rotation", major = 1, minor = 0 },
+    { id = "fes.gamepad.analog", major = 1, minor = 0 },
+]
+
+[media_profile]
+extensions = [".mra"]
+requires_media = true
+supports_saves = false
+
+[presentation]
+family_label = "Arcade"
+
+[licence]
+default = "GPL-3.0-only"

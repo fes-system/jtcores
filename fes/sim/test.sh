@@ -6,7 +6,9 @@ sys=$(cd "${1:?pass the FES checkout}/sources/misteross/boards/de25nano/mister_s
 work=$(realpath "$(mktemp -d "${2:-/tmp}/jtframe-transfer.XXXXXX")")
 printf 'owner: FES JTFRAME / transfer simulation\npurpose: Verilator build\nexpires: %s\n' "$(date -u +%F)" > "$work/OWNER"
 echo "Transfer simulation in $work"
-for n in 1 2; do
+# CPS-1.5 uses the CPS-1 video engine with its own graphics banking table.
+cmp "$jt/cores/cps15/hdl/mappers.inc" "$jt/fes/ports/mister.jtcps15/mappers.inc"
+for n in 1 15 2; do
     cd "$jt/fes/ports/mister.jtcps$n"
     obj="$work/cps$n"
     mkdir "$obj"
@@ -16,9 +18,11 @@ for n in 1 2; do
     timeout 180 stdbuf -oL "$obj/Vtransfer_tb"
 done
 
-# Both exports carry the same CPU RTL. Check the actual synthesis ROM once.
+# All exports carry the same CPU RTL. Check the actual synthesis ROM once.
 for file in fx68k.sv nanorom.mem; do
-    cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jtcps2/$file"
+    for n in 15 2; do
+        cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jtcps$n/$file"
+    done
 done
 obj="$work/nano"
 mkdir "$obj"
