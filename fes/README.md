@@ -44,7 +44,8 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   byte writes, all four banks and a full refresh window.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
   into both projects. It checks controllers, header and payload byte order,
-  masked SDRAM writes during refresh, volume, DIP settings, reset and the
+  masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,
+  reset and the
   active raster. The simulated PLL and upstream simulation versions of the
   CPUs are only for this test. No gameplay or audio quality can be inferred
   from synthetic input.

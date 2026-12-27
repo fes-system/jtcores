@@ -1,7 +1,10 @@
 name: Pull Request checks
 
 on:
+  # FES: the upstream all-target matrix needs private submodules and
+  # external toolchains. PRs to fes use fes-port-ci.yml and formal.yaml.
   pull_request:
+    branches: [master]
     types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:

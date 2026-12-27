@@ -8,8 +8,7 @@ on:
   push:
     branches:
       - master
-  schedule:
-    - cron: '0 0 * * *' # runs every night
+  # FES: farm builds and qualification run in FES, without upstream's nightly schedule.
 jobs:
   # Run jobs in the private mirror only for PRs; keep public triggers unchanged.
   linter_cores:

@@ -1,4 +1,4 @@
-# Keep both FES tool checkouts at the reusable workflow's pinned commit.
+# Keep all FES tool checkouts at the reusable workflow's pinned commit.
 name: FES port CI
 on:
   pull_request:
@@ -40,3 +40,40 @@ jobs:
             modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
       - name: Compare both port trees with a fresh export
         run: python3 fes/export.py --fes .fes-tools --check
+
+  simulation:
+    name: DE25 SDRAM and shell transfers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Fetch simulation sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: 94b2f200bd289a299600cd17b0434d99cb310603
+          path: .fes-tools
+          sparse-checkout: |
+            scripts
+            sources/misteross/boards/de25nano/mister_shell
+            sources/misteross/cores/fes-common/sim/sdram
+          persist-credentials: false
+      - name: Fetch the FX68K simulation model and compiler dependencies
+        run: |
+          git submodule update --init -- modules/fx68k
+          sudo apt-get update
+          sudo apt-get install -y autoconf bison flex g++ make help2man libfl-dev zlib1g-dev
+      - name: Cache pinned simulation compiler
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/fes-verilator
+          key: fes-verilator-ubuntu24-${{ runner.arch }}-${{ hashFiles('.fes-tools/scripts/ci_verilator.sh') }}
+      - name: Build and run the two RTL suites
+        run: |
+          bash .fes-tools/scripts/ci_verilator.sh "$RUNNER_TEMP/fes-verilator" "$RUNNER_TEMP/fes-verilator-build"
+          export VERILATOR_ROOT="$RUNNER_TEMP/fes-verilator/share/verilator"
+          export PATH="$RUNNER_TEMP/fes-verilator/bin:$PATH"
+          bash fes/sdram/test.sh .fes-tools
+          bash fes/sim/test.sh .fes-tools

@@ -180,12 +180,27 @@ module transfer_tb;
         finish_file();
         if (dut.u_frame.game_vol != 'h72 || dut.u_frame.hps_dipsw[15:0] != 'ha55a)
             $fatal(1, "mod or DIP setting");
+        // The Linux driver restores the serial EEPROM last, then reads it
+        // through FIO_FILE_TX in the opposite direction when saving.
+        start_file(2);
+        for (int i=0; i<128; i++) send(16'(i ^ 'hca));
+        finish_file();
         checking = 0;
         user_cmd('h1e, 0, 0);
         repeat (1024) @(negedge clk);
         if (dut.game_rst) $fatal(1, "game held in reset");
         $display("PASS two pads, %0d bytes, %0d SDRAM writes, %0d refreshes, mod, DIP, reset",
                  received,writes,refreshes);
+        fio('h55, 2);
+        fio('h53, 'haa);
+        gp[18] = 1;
+        send('h54);
+        for (int i=0; i<128; i++) begin
+            send(0);
+            if (bus[7:0] != 8'(i ^ 'hca)) $fatal(1, "EEPROM[%d]=%h",i,bus[7:0]);
+        end
+        finish_file();
+        $display("PASS 128-byte EEPROM restore and upload");
         raster();
         $finish;
     end
