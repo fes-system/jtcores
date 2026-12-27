@@ -1,4 +1,4 @@
-# CPS controller diagnostics
+# CPS controller and audio diagnostics
 
 ## CPS-1 controller diagnostic
 
@@ -47,6 +47,35 @@ and `+trace` after the FES path to print the first 80 CPU transfers.
 The original diagnostic programs, generator, MRA and test are released
 under [GNU GPL version 3](../../LICENSE) or any later version. The
 commented instruction words in [make_rom.py](make_rom.py) are the source.
+
+## CPS-1 audio diagnostics
+
+Use [FES FM Check](FES%20FM%20Check.mra) or [FES OKI Check](FES%20OKI%20Check.mra)
+with the CPS-1 core. Both include the controller diagnostic and a Z80 program.
+They need no external files. Start with low listening volume. For measurement
+use the signed stereo output from the FPGA FIFO at 48 kHz, before playback
+volume. Keep the default core volume, **FX volume** at High and **OKI filter**
+at Revised. Measure each channel from 3 to 7 seconds after startup.
+
+| Signal | RMS per channel | Absolute peak | Maximum adjacent step |
+| --- | ---: | ---: | ---: |
+| FM, single 440 Hz carrier | 1,261 | 1,785 | 118 |
+| OKI, repeating 60.61 Hz triangle | 532 | 912 | 10 |
+| OKI with FX volume at Lowest | 264 | 454 | 6 |
+
+These are simulation references in signed 16-bit units. Sample phase can
+move the exact peaks and steps. On hardware check for RMS within 3%,
+frequency within 1 Hz and steps below 160 for FM or 20 for OKI. The OKI
+signal repeats every 792 output frames. Avoid the sample retrigger at
+16.896 seconds. Changing FX volume should leave FM unchanged. Restore the
+default FX setting when finished.
+
+A DE25 build with faulty filter gain produced about 4,451 RMS for FM and
+12,688 RMS for OKI at High, with dozens of extra zero crossings per OKI
+period. A check for non-silent output alone missed the fault.
+
+Regenerate both MRAs with `python3 fes/diagnostic/make_audio.py fes/diagnostic`
+from the fork root.
 
 ## CPS-2 controller and display check
 
