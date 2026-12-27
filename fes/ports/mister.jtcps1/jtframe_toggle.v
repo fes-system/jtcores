@@ -4,7 +4,7 @@
 
 module jtframe_toggle #(parameter
     W            = 4,
-    [0:0] VALUE_AT_RST = 1'b0 // FES: Quartus Pro requires a vector when indexing bit 0
+    parameter [0:0] VALUE_AT_RST = 1'b0 // FES: Quartus Pro requires a vector when indexing bit 0
 )(
     input            rst,
     input            clk,
