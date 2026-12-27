@@ -1,11 +1,17 @@
 # CPS controller and audio diagnostics
 
-## CPS-1 controller diagnostic
+## CPS-1 and CPS-1.5 controller diagnostics
 
-Open [FES CPS-1 Diagnostic.mra](FES%20CPS-1%20Diagnostic.mra) from the
-arcade library on a DE25 with `mister.jtcps1` installed. It includes all its
-data. There are no ZIP files to supply. After startup, hold one control
-at a time on either pad, then release it to return to green.
+Open the MRA for the installed core from the DE25 arcade library.
+Both include all required data and need no ZIP files.
+
+| Core | Standalone MRA |
+| --- | --- |
+| `mister.jtcps1` | [FES CPS-1 Diagnostic](FES%20CPS-1%20Diagnostic.mra) |
+| `mister.jtcps15` | [FES CPS-1.5 Diagnostic](FES%20CPS-1.5%20Diagnostic.mra) |
+
+After startup, hold one control at a time on either pad. Release it to
+return to green.
 
 | Control | Screen |
 | --- | --- |
@@ -17,34 +23,38 @@ at a time on either pad, then release it to return to green.
 The 68000 writes `$C15A` to work RAM at `$FF0010` and checks the value.
 It then reads both controllers and sets the CPS-1 backdrop colour through
 video RAM and palette DMA. A failed RAM check stops before the first colour.
-The sound CPU runs only DI and HALT. This test exercises boot, inputs and
-the palette path. It does not evaluate game compatibility or audio.
+On CPS-1 the sound CPU runs only DI and HALT. The CPS-1.5 download uses
+the board's four region offsets to place all payload bytes in main CPU ROM.
+It needs no QSound data. These tests cover boot, inputs and the palette
+path. They do not evaluate game compatibility, EEPROM or audio.
 
-### Reproduce the CPS-1 diagnostic
+### Reproduce both controller diagnostics
 
-From the fork root, use Python 3.11 or later to regenerate the MRA.
-Add `--bin` for the raw 2,048-byte index 0 download in the same directory.
+From the fork root, use Python 3.11 or later to regenerate both MRAs.
+Add `--bin` for the 2,048-byte index 0 downloads in `diagnostic.bin`
+and `diagnostic15.bin`.
 
 ```sh
 python3 fes/diagnostic/make_rom.py fes/diagnostic
 ```
 
-With a sibling FES checkout, Verilator 5 and a C++ compiler, run the
-simulation from the same directory.
+With a sibling FES checkout, Verilator 5 and a C++ compiler, run both
+simulations from the same directory. On shared FES build hosts submit
+the test script through the [Verilator queue](https://github.com/fes-system/fes/blob/main/docs/design/verilator-hosts.md).
 
 ```sh
 git submodule update --init modules/fx68k
 bash fes/diagnostic/test.sh ../fes
 ```
 
-The test compares the checked-in MRA with a fresh build. It sends its
+The test compares each checked-in MRA with a fresh build. It sends its
 bytes through the MiSTer file interface to the DE25 SDRAM model and
 waits for the normal memory clear. It checks the 68000 reset vectors,
 RAM write and read, and 100 consecutive active pixels for each colour
 change using P1 A, P2 Right, P1 Coin and P2 Start. Pass a scratch parent
 and `+trace` after the FES path to print the first 80 CPU transfers.
 
-The original diagnostic programs, generator, MRA and test are released
+The original diagnostic programs, generator, MRAs and test are released
 under [GNU GPL version 3](../../LICENSE) or any later version. The
 commented instruction words in [make_rom.py](make_rom.py) are the source.
 
