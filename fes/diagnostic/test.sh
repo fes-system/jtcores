@@ -10,6 +10,10 @@ echo "Diagnostic simulation in $work"
 python3 "$jt/fes/diagnostic/make_rom.py" "$work" --hex
 mra="FES CPS-1 Diagnostic.mra"
 cmp "$jt/fes/diagnostic/$mra" "$work/$mra"
+python3 -B "$jt/fes/diagnostic/make_audio.py" "$work"
+for mra in "FES FM Check.mra" "FES OKI Check.mra"; do
+    cmp "$jt/fes/diagnostic/$mra" "$work/$mra"
+done
 cd "$jt/fes/ports/mister.jtcps1"
 obj="$work/cps1"
 mkdir "$obj"
