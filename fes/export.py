@@ -125,7 +125,7 @@ def main():
             for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):
                 (scratch / name).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(ROOT / name, scratch / name)
-            run("patch", "--batch", "--fuzz=0", "-p1", "-i", FES / patch, cwd=scratch)
+            run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / patch, cwd=scratch)
         for core in CORES:
             dest = FES / "ports" / f"mister.jt{core}"
             out = scratch / "projects" / dest.name

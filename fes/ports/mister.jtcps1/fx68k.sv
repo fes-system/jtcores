@@ -2480,9 +2480,14 @@ endmodule
 
 
 module nanoRom( input clk, input [NADDR_WIDTH-1:0] nanoAddr, output logic [NANO_WIDTH-1:0] nanoOutput);
-	reg [NANO_WIDTH-1:0] nRam[ NANO_DEPTH];		
+	// FES: match Quartus Pro's full nine-bit MIF. Only the original
+	// NANO_DEPTH words are reachable through microToNanoAddr.
+	localparam PHYSICAL_DEPTH = 1 << NADDR_WIDTH;
+	reg [NANO_WIDTH-1:0] nRam[0:PHYSICAL_DEPTH-1];
 	initial begin
-		$readmemb("nanorom.mem", nRam);
+		$readmemb("nanorom.mem", nRam, 0, NANO_DEPTH-1);
+		for (int i = NANO_DEPTH; i < PHYSICAL_DEPTH; i++)
+			nRam[i] = '0;
 	end
 	
 	always_ff @( posedge clk) 

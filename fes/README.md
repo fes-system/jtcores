@@ -42,6 +42,9 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   with a separate 96 MHz capture phase and 48 and 24 MHz machine clocks.
   The shell derives the pin timing from each project's `fes/sdram.toml`.
   JTFRAME uses its Agilex 5 M20K path for internal RAM.
+  The exported FX68K nano-ROM matches the nine-bit Quartus MIF depth.
+  A separate simulation checks the original 336 words and 176 zero-filled
+  entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
