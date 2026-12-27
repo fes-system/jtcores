@@ -1,0 +1,47 @@
+# Capcom CPS-1 and CPS-2 on the FES DE25
+
+These experimental projects use JTFRAME's MiSTer target, the upstream game
+RTL and its memory and sound generators. Neither project includes game media.
+Use matching JTCPS1 or JTCPS2 MRA metadata with your own arcade ROM sets.
+The MRA's RBF name selects `mister.jtcps1` or `mister.jtcps2`. FES streams
+parts to the core and uses the MRA's controller labels and DIP settings.
+
+## Reproduce the projects
+
+Use a clean checkout of this fork and a sibling FES checkout with shared-fork
+support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff.
+
+```sh
+git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
+python3 fes/export.py --fes ../fes --check
+bash fes/sdram/test.sh ../fes
+```
+
+Omit `--check` to refresh both exports. Review any obsolete file reported
+by diff and remove it from the affected snapshot. Commit the generated trees
+with their inputs. The build farm reads only the selected directory in
+`fes/ports/`. This keeps the original modules at their gitlink commits and
+avoids running a fork's build scripts or following symlinks on the farm.
+The licence record includes the headers, initialisation files and generated
+HDL. The four submodules and the parent carry GPL version 3 licence texts.
+
+## Adapter
+
+* `target.patch` adapts the MiSTer top to the shell's `emu` ports and
+  `hps_io`. Status bit 0 holds the game in reset during file transfers.
+  The downloader remains active. A byte in transit and an outstanding
+  SDRAM write both stall the next host word, including during refresh.
+  CPU HDMI receives the native 384 × 224 image. The shell reports stereo
+  signed audio. The alternate DDR address loader and DB15 are unused.
+* `sdram/de25.patch` gives the board independent byte masks, CAS 3,
+  an extended mode write, a registered output enable and bounded refresh.
+  One PLL uses the board's 50 MHz pin. The controller runs at 96 MHz,
+  with a separate 96 MHz capture phase and 48 and 24 MHz machine clocks.
+  The shell derives the pin timing from each project's `fes/sdram.toml`.
+  The model exercises the two address widths on one chip, including
+  byte writes, all four banks and a full refresh window.
+* Each project uses the same generic MiSTer shell producer. Check the
+  metadata, licences, clock plan and reviewed tables separately. A trial fit
+  needs Quartus Pro 26.3 through the FES scheduler. Only a pin on the
+  protected `fes` branch can produce an installable package. A trial fit
+  provides no kit qualification.

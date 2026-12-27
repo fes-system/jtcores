@@ -1,0 +1,3 @@
+# Preserve upstream line endings and the spaces in unified diff context.
+ports/** -text -whitespace linguist-generated=true
+*.patch -whitespace
