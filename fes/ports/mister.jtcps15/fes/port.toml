@@ -26,3 +26,43 @@ family_label = "Arcade"
 
 [licence]
 default = "GPL-3.0-only"
+
+[[licence.overrides]]
+path = "font0.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's debug font: modules/jtframe/bin/font0.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "logodata.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's own logo: modules/jtframe/hdl/video/logodata.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "logomap.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's own logo: modules/jtframe/hdl/video/logomap.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "microrom.mem"
+license = "GPL-3.0-or-later"
+reason = "The 68000 microcode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later"
+
+[[licence.overrides]]
+path = "msg0.hex"
+license = "GPL-3.0-only"
+reason = "The credits text, made by jtframe msg from cores/cps15/cfg/msg, under the repository's LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "msg1.hex"
+license = "GPL-3.0-only"
+reason = "The credits text, made by jtframe msg from cores/cps15/cfg/msg, under the repository's LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "nanorom.mem"
+license = "GPL-3.0-or-later"
+reason = "The 68000 nanocode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later"
+
+[[licence.overrides]]
+path = "pal_lut.hex"
+license = "GPL-3.0-only"
+reason = "The palette's brightness curve: cores/cps1/hdl/pal_lut.hex, under the repository's LICENSE (GPL version 3)"
