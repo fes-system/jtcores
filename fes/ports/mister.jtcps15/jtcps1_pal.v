@@ -30,6 +30,10 @@ reg  [ 7:0] lut_r, lut_g, lut_b;
 reg  [ 3:0] lut_addr;
 wire [ 7:0] lut_dout;
 reg  [ 2:0] lut_k; // counter
+// Keep the restart on the data path. The pixel enable must not also
+// drive synchronous clear pins on physical copies of this counter.
+(* keep *) wire [2:0] lut_next = pxl_cen ? 3'd0 :
+                                 lut_k == 3'd7 ? lut_k : lut_k + 3'd1;
 
 assign pal_addr = pxl_in;
 
@@ -62,10 +66,7 @@ always @(posedge clk, posedge rst) begin
         lut_k    <= 3'd0;
         lut_addr <= 4'd0;
     end else begin // the clock frequency must be a multiple of 3*8=24MHz
-        if( pxl_cen ) begin
-            lut_k <= 3'd0;
-        end else if( lut_k != 3'd7 )
-            lut_k <= lut_k+3'd1;
+        lut_k <= lut_next;
         case( lut_k )
             3'd2: begin
                 lut_addr <= raw_r;

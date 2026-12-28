@@ -12,13 +12,6 @@ qualifier = "jtframe_reset holds the board in reset through the shift counter af
 
 [[basis]]
 rule = "LNT-30010"
-name = "cps15-pixel-enable"
-count = 1
-match = { 0 = '<emu>u_frame\|u_board\|u_pxlcen\|pxl_cen', 1 = '--', 2 = '<emu>u_game\|u_game\|u_video\|u_pal\|lut_k\[[0-2]\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_video\|u_timing\|hdump\[[0-8]\]\|ENA', 4 = '0', 5 = '[34]' }
-qualifier = "The pixel pulse enables hdump and synchronously restarts the three-bit palette counter. The four-load fit has the same three lut_k bits plus a Quartus duplicate of lut_k[1], verified by direct post-fit SCLR fanout. There are no asynchronous clears."
-
-[[basis]]
-rule = "LNT-30010"
 name = "cps15-qsound-reset"
 count = 1
 match = { 0 = '<emu>u_game\|u_game\|qsnd_rst' }

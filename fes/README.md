@@ -66,6 +66,10 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   The sprite bench compares the exports with the unmodified upstream
   memories every cycle, including both flips, three frame transfers and
   short and full resets.
+* `cps15-palette.patch` routes the CPS-1.5 palette counter restart through
+  the counter's data input. This keeps the pixel enable off the synchronous
+  clear pins even when Quartus duplicates a counter bit. The palette bench
+  compares the counter, colour and blanking signals with upstream.
 * `audio.patch` keeps the RC filter's multiplier coefficient fixed across
   the two phases. It computes the input weight as a full-width shift and
   subtraction. This avoids forming a signed unity constant with zero padding
