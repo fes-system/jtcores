@@ -98,6 +98,8 @@ def project(core, scratch, jtframe, out):
         kind = "VERILOG_INCLUDE" if name == "jtframe_game_instance.v" else KINDS[src.suffix]
         shutil.copyfile(src, out / name)
         entries.append(f"set_global_assignment -name {kind}_FILE {name}\n")
+    if core == "cps15":
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "cps15-palette.patch", cwd=out)
     (out / "files.qip").write_text("".join(sorted(entries)))
 
 

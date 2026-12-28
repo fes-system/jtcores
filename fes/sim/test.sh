@@ -33,3 +33,4 @@ timeout 30 "$obj/Vnano_tb"
 
 bash "$jt/fes/sim/sprites.sh" "$work"
 bash "$jt/fes/sim/pole.sh" "$work"
+bash "$jt/fes/sim/palette.sh" "$work"
