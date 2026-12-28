@@ -54,7 +54,7 @@
       "path": "T80s.vhd"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: JTFRAME's debug font: modules/jtframe/bin/font0.hex, under modules/jtframe/LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "font0.hex"
@@ -274,15 +274,15 @@
       "path": "jt6295_timing.v"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: JT6295's filter table; the JT6295 files that load it grant GPL version 3 or later",
       "copyright": [],
-      "license": "GPL-3.0-only",
+      "license": "GPL-3.0-or-later",
       "path": "jt6295_up4.hex"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: JT6295's filter table; the JT6295 files that load it grant GPL version 3 or later",
       "copyright": [],
-      "license": "GPL-3.0-only",
+      "license": "GPL-3.0-or-later",
       "path": "jt6295_up4_soft.hex"
     },
     {
@@ -1468,13 +1468,13 @@
       "path": "jtframe_z80wait.v"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: JTFRAME's own logo: modules/jtframe/hdl/video/logodata.hex, under modules/jtframe/LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "logodata.hex"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: JTFRAME's own logo: modules/jtframe/hdl/video/logomap.hex, under modules/jtframe/LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "logomap.hex"
@@ -1492,37 +1492,37 @@
       "path": "mem_ports.inc"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The 68000 microcode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later",
       "copyright": [],
-      "license": "GPL-3.0-only",
+      "license": "GPL-3.0-or-later",
       "path": "microrom.mem"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The credits text, made by jtframe msg from cores/cps1/cfg/msg, under the repository's LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "msg0.hex"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The credits text, made by jtframe msg from cores/cps1/cfg/msg, under the repository's LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "msg1.hex"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The credits text, made by jtframe msg from cores/cps1/cfg/msg, under the repository's LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "msg2.hex"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The 68000 nanocode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later",
       "copyright": [],
-      "license": "GPL-3.0-only",
+      "license": "GPL-3.0-or-later",
       "path": "nanorom.mem"
     },
     {
-      "basis": "repository: LICENSE",
+      "basis": "override: The palette's brightness curve: cores/cps1/hdl/pal_lut.hex, under the repository's LICENSE (GPL version 3)",
       "copyright": [],
       "license": "GPL-3.0-only",
       "path": "pal_lut.hex"
