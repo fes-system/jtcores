@@ -21,6 +21,10 @@ module palette_tb;
         cycles++;
         if (rst || enable) expected_k = 0;
         else if (expected_k != 7) expected_k++;
+        // Compare every lookup even when blanking masks its RGB output.
+        if ({dut.lut_addr, dut.lut_r, dut.lut_g, dut.lut_b} !==
+            {original.lut_addr, original.lut_r, original.lut_g, original.lut_b})
+            $fatal(1, "palette lookup mismatch at clock %0d, phase %0d", cycles, expected_k);
         if (dut.lut_k !== expected_k ||
             {dut.lut_k, pal_addr, red, green, blue, LVBL, LHBL} !==
             {original.lut_k, ref_addr, ref_r, ref_g, ref_b, ref_v, ref_h})
