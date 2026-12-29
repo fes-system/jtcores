@@ -1,0 +1,48 @@
+# Low-severity advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
+version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "s16b-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The Z80 and wait counter reset from this signal and the tile fetch state uses it as an enable."
+
+[[basis]]
+rule = "LNT-30010"
+name = "s16b-work-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|rstx' }
+qualifier = "jts16_game asserts rstx with game reset and drops it on the falling game clock at raster line 240. This resets the main board and gates the cabinet input logic."
+
+[[basis]]
+rule = "LNT-30010"
+name = "s16b-object-start"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_tilemap\|u_timer\|Hinit', 1 = '--', 4 = '0' }
+qualifier = "jts16_vtimer registers the start of the line at horizontal count 128. It clears the sprite drawing flag and enables sprite buffer writes. No asynchronous reset uses it."
+
+[[basis]]
+rule = "LNT-30010"
+name = "s16b-sample-request"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_sound\|u_pcm\|u_ctrl\|pulse_cs', 1 = '--', 4 = '0' }
+qualifier = "jt7759_ctrl registers a one-cycle sample request. It clears the sample flush flag and advances the state machine on the same clock. No asynchronous reset uses it."
+
+# Quartus implements both polarities of registered data selectors using
+# synchronous clears. Only the named register banks and SCLR pins apply.
+[[basis]]
+rule = "LNT-30023"
+name = "s16b-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."

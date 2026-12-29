@@ -1,0 +1,215 @@
+--- a/jtframe_mister.sv
++++ b/jtframe_mister.sv
+@@ -768,14 +768,9 @@
+ 
+ // FES: the shell's hps_io reads its configuration from a parameter.
+ localparam CONF_STR = {
+-`ifdef CPS1
+-    "JTCPS1;;DIP;O67,FX volume,High,Highest,Lowest,Low;",
+-`else
+-    "JTCPS2;;O7,Hold P1 for slow,Off,On;OA,Service mode,Off,On;",
+-`endif
+-    "OD,Turbo,Off,On;OC,Show credits in pause,On,Off;",
+-    "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Button 6,Start,Coin,Pause,Test,Service;",
+-    "jn,A,B,X,Y,L,R,Start,Select,L2,R2,L3;R0,Reset;"
++    "JTS16B;;DIP;",
++    "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Start,Coin,Pause,Test,Service;",
++    "jn,A,B,X,Y,L,Start,Select,L2,R2,L3;R0,Reset;"
+ };
+ 
+ // FES: a byte takes three clocks from hps_wr through u_dwnld and
+--- a/jtframe_board_sdram.v
++++ b/jtframe_board_sdram.v
+@@ -143,7 +143,9 @@
+ `ifdef JTFRAME_SDRAM96
+     HF = 1;
+ `else
+-    HF = 0;
++    // DE25 runs at 50.347 MHz. Use the conservative controller
++    // schedule so writes have two full clocks for tWR before precharge.
++    HF = 1;
+ `endif
+ 
+ reg  [`JTFRAME_RFSH_WC:0] rfsh_cnt=0;
+--- a/jtframe_sdram64_bank.v
++++ b/jtframe_sdram64_bank.v
+@@ -73,8 +73,8 @@
+            PRE_RD  = PRE_ACT + (HF ? (AUTOPRECH ? 3 : 2) : 1),
+            READ    = PRE_RD+1,
+            // FES: CAS 3 plus DE25 pin capture. The top registers DST,
+-           // DOK and RDY once more, aligned to data at READ + 5.
+-           DST     = READ + 4,
++           // DOK and RDY once more, aligned to data at READ + 4.
++           DST     = READ + 3,
+            DTICKS  = BURSTLEN==64 ? 4 : (BURSTLEN==32?2:1),
+            BUSY    = DST+(DTICKS-1),
+            RDY     = DST + (BALEN==16 ? 0 : (BALEN==32? 1 : 3)),
+--- a/jtframe_sdram64.v
++++ b/jtframe_sdram64.v
+@@ -28,7 +28,7 @@
+               BA3_AUTOPRECH=0,
+ 
+               MISTER =1,     // shorts dqm to address bus 12/11 signals
+-              RFSHCNT=3,     // FES: 3 refreshes per 1536 clocks (16 us) at 96 MHz
++              RFSHCNT=6,     // FES: 6 refreshes every 1611 clocks (32 us) at 50.347 MHz
+               BAPRIO =1      // Bank requests are handled with higher priority to bank 0
+                              // and lower to to bank 3
+ )(
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -645,15 +645,6 @@
+ 
+ // Dual port BRAM for nvram and wram
+-jtframe_dual_ram16 #(
+-    .AW(14-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0),
+-    .SIMFILE("nvram.bin")
+-) u_bram_nvram(
+-    // Port 0 - nvram
+-    .clk0   ( clk ),
++fes_s16b_ram #(.AW(13)) u_bram_nvram(
++    .clk    ( clk       ),
+     .addr0  ( nvram_amux ),
+     .data0  ( nvram_dimx  ),
+@@ -661,5 +652,4 @@
+     .q0     ( nvram_dout ),
+     // Port 1 - wram
+-    .clk1   ( clk ),
+     .data1  ( xram_din ),
+     .addr1  ( main_addr[13:1] ),
+--- a/jts16_obj_ram.v
++++ b/jts16_obj_ram.v
+@@ -23,10 +23,6 @@
+ wire [ 1:0] cpu_we = ~dswn & {2{obj_cs}};
+ 
+-jtframe_dual_ram16 #(
+-    .AW(10),
+-    .SIMFILE("obj.bin")
+-) u_ram(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
++fes_s16b_ram #(.AW(10)) u_ram(
++    .clk    ( clk       ),
+ 
+     // CPU writes
+--- a/jtframe_obj_buffer.v
++++ b/jtframe_obj_buffer.v
+@@ -108,7 +108,6 @@
+ end
+ 
+-jtframe_dual_ram #(.AW(AW+1),.DW(EW)) u_line(
+-    .clk0   ( clk           ),
+-    .clk1   ( clk           ),
++fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
++    .clk    ( clk       ),
+     // Port 0
+     .data0  (wr_data[EW-1:0]),
+--- a/jts16_game.v
++++ b/jts16_game.v
+@@ -278,4 +278,5 @@
+ /* verilator tracing_off */
+ jts16_video u_video(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk       ),
+--- a/jts16_video.v
++++ b/jts16_video.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input              clk96,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -171,4 +172,5 @@
+ 
+ jts16_obj #(.MODEL(MODEL)) u_obj(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),
+--- a/jts16_obj.v
++++ b/jts16_obj.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input              clk96,
+     input              pxl_cen,   // pixel clock enable
+ 
+@@ -59,4 +60,5 @@
+ 
+ jts16_obj_ram u_ram(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),
+@@ -145,4 +147,5 @@
+     .ALPHA  (    0    )
+ ) u_line(
++    .clk96      ( clk96     ),
+     .clk        ( clk       ),
+     .LHBL       ( hsn       ),
+--- a/jts16_obj_ram.v
++++ b/jts16_obj_ram.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input   clk96,
+ 
+     // CPU interface
+@@ -24,4 +25,5 @@
+ 
+ fes_s16b_ram #(.AW(10)) u_ram(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+ 
+--- a/jtframe_obj_buffer.v
++++ b/jtframe_obj_buffer.v
+@@ -35,4 +35,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -109,4 +110,5 @@
+ 
+ fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+     // Port 0
+@@ -196,4 +198,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -219,4 +222,5 @@
+     .KEEP_OLD   ( KEEP_OLD    )
+ ) u_buffer(
++    .clk96      ( clk96       ),
+     .clk        ( clk         ),
+     .LHBL       ( LHBL        ),
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -646,4 +646,5 @@
+ // Dual port BRAM for nvram and wram
+ fes_s16b_ram #(.AW(13)) u_bram_nvram(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+     .addr0  ( nvram_amux ),
+--- a/jtframe_emu.sv
++++ b/jtframe_emu.sv
+@@ -97,8 +97,8 @@
+ );
+ 
+-// FES: lock can drop even when the PLL clocks stop. Assert both stages
+-// asynchronously. Qualify release at 6 MHz first, then at 96 MHz. Both
+-// transfers stay timed: the closest setup edges are 6.667 ns apart from
+-// 50 to 6 MHz and a full 10.417 ns apart from 6 to 96 MHz.
++// FES: the lock can drop when the PLL clocks stop. Both stages
++// assert asynchronously. At a 2416.667 MHz VCO, C4=348 gives 144 ns
++// between lock samples. The nearest setup edges are 4 ns from the
++// 50 MHz reference and 12 VCO ticks (4.966 ns) to the fast game clock.
+ (* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
+ reg [1:0] lock_stable = 0;

@@ -8,22 +8,23 @@ printf 'owner: FES JTFRAME / transfer simulation\npurpose: Verilator build\nexpi
 echo "Transfer simulation in $work"
 # CPS-1.5 uses the CPS-1 video engine with its own graphics banking table.
 cmp "$jt/cores/cps15/hdl/mappers.inc" "$jt/fes/ports/mister.jtcps15/mappers.inc"
-for n in 1 15 2; do
-    cd "$jt/fes/ports/mister.jtcps$n"
-    obj="$work/cps$n"
+for n in cps1 cps15 cps2 s16b; do
+    cd "$jt/fes/ports/mister.jt$n"
+    obj="$work/$n"
     mkdir "$obj"
     cp "$work/OWNER" "$obj/"
     bash "$jt/fes/sim/build.sh" "$sys" "$obj" "$jt/fes/sim/transfer_tb.sv"
-    echo "CPS-$n"
+    echo "$n"
     timeout 180 stdbuf -oL "$obj/Vtransfer_tb"
 done
 
 # All exports carry the same CPU RTL. Check the actual synthesis ROM once.
 for file in fx68k.sv nanorom.mem; do
-    for n in 15 2; do
-        cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jtcps$n/$file"
+    for n in cps15 cps2 s16b; do
+        cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jt$n/$file"
     done
 done
+cd "$jt/fes/ports/mister.jtcps1"
 obj="$work/nano"
 mkdir "$obj"
 cp "$work/OWNER" "$obj/"
@@ -31,6 +32,7 @@ verilator --binary --timing -j 4 --Mdir "$obj" --top-module nano_tb fx68k.sv "$j
     >"$obj/build.log" 2>&1 || { tail -30 "$obj/build.log"; exit 1; }
 timeout 30 "$obj/Vnano_tb"
 
+bash "$jt/fes/sim/s16b_ram.sh" "$work"
 bash "$jt/fes/sim/sprites.sh" "$work"
 bash "$jt/fes/sim/pole.sh" "$work"
 bash "$jt/fes/sim/palette.sh" "$work"

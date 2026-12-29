@@ -2,9 +2,14 @@
 // Drive real shell file bursts and user I/O through emu, without game media.
 `timescale 1ps/1ps
 module transfer_tb;
+`ifdef S16B
+    localparam int WIDTH = 320, HEADER = 32;
+`else
+    localparam int WIDTH = 384, HEADER = 64;
+`endif
     function automatic [7:0] sample(input int i);
         // Keep the entire synthetic payload below the first bank boundary.
-        if (i < 64) return (i < 10 && !i[0]) ? 8'h10 : 8'h00;
+        if (i < HEADER) return (i < 10 && !i[0]) ? 8'h10 : 8'h00;
         return 8'(i ^ (i >> 8));
     endfunction
 
@@ -30,7 +35,7 @@ module transfer_tb;
         if (dut.prog_we && dut.prog_ack) begin
             if (dut.prog_addr != (accepted >> 1) || dut.prog_ba != 0 ||
                 dut.prog_mask != (accepted[0] ? 1 : 2) ||
-                dut.prog_data != {2{sample(64+accepted)}})
+                dut.prog_data != {2{sample(HEADER+accepted)}})
                 $fatal(1, "program %d ba %d addr %h mask %b data %h",
                        accepted,dut.prog_ba,dut.prog_addr,dut.prog_mask,dut.prog_data);
             accepted++;
@@ -39,7 +44,7 @@ module transfer_tb;
     always @(posedge dram_clk) if (checking && !cs_n) begin
         if ({ras_n,cas_n,we_n} == 3'b001) refreshes++;
         if ({ras_n,cas_n,we_n} == 3'b100) begin
-            if (dqm != (writes[0] ? 1 : 2) || dq != {2{sample(64+writes)}})
+            if (dqm != (writes[0] ? 1 : 2) || dq != {2{sample(HEADER+writes)}})
                 $fatal(1, "SDRAM write %d dqm %b dq %h",writes,dqm,dq);
             writes++;
         end
@@ -56,7 +61,7 @@ module transfer_tb;
             if (pixel) begin
                 if (de) width++;
                 if (prev_de && !de) begin
-                    if (width != 384) $fatal(1, "line %d width %d", lines, width);
+                    if (width != WIDTH) $fatal(1, "line %d width %d", lines, width);
                     width = 0;
                     lines++;
                 end
@@ -65,11 +70,11 @@ module transfer_tb;
             end
         end while (!prev_vs);
         if (lines != 224) $fatal(1, "active lines %d", lines);
-        $display("PASS native raster 384 x 224");
+        $display("PASS native raster %0d x 224", WIDTH);
     endtask
     initial begin
         // Lose lock between core edges. Assertion must not require a clock;
-        // release takes two 6 MHz edges and then two 96 MHz edges.
+        // release takes two lock-sampling edges and then two fast edges.
         repeat (48) @(negedge dut.clk96);
         if (!dut.lock_ready[1]) $fatal(1, "initial PLL lock");
         dut.pll.lost_lock = 1;
@@ -82,10 +87,11 @@ module transfer_tb;
         @(posedge dut.clk_lock);
         #100;
         if (dut.lock_stable != 3 || dut.lock_ready != 0) $fatal(1, "second lock sample");
-        @(negedge dut.clk96);
-        @(negedge dut.clk96);
+        @(posedge dut.clk96);
+        #100;
         if (dut.lock_ready != 1) $fatal(1, "first PLL edge");
-        @(negedge dut.clk96);
+        @(posedge dut.clk96);
+        #100;
         if (dut.lock_ready != 3) $fatal(1, "second PLL edge");
         $display("PASS asynchronous PLL lock loss and timed two-stage release");
         repeat (64) @(posedge refclk);
@@ -105,7 +111,7 @@ module transfer_tb;
         while (busy) @(negedge clk);
         finish_file();
         repeat (128) @(negedge clk);
-        if (received != 4096 || accepted != 4032 || writes != 4032 || !refreshes)
+        if (received != 4096 || accepted != 4096-HEADER || writes != 4096-HEADER || !refreshes)
             $fatal(1, "received=%d accepted=%d writes=%d refreshes=%d",received,accepted,writes,refreshes);
         start_file(1);
         send(0);
@@ -117,17 +123,20 @@ module transfer_tb;
         finish_file();
         if (dut.u_frame.game_vol != 'h72 || dut.u_frame.hps_dipsw[15:0] != 'ha55a)
             $fatal(1, "mod or DIP setting");
+`ifndef S16B
         // The Linux driver restores the serial EEPROM last, then reads it
         // through FIO_FILE_TX in the opposite direction when saving.
         start_file(2);
         for (int i=0; i<128; i++) send(16'(i ^ 'hca));
         finish_file();
+`endif
         checking = 0;
         user_cmd('h1e, 0, 0);
         repeat (1024) @(negedge clk);
         if (dut.game_rst) $fatal(1, "game held in reset");
         $display("PASS two pads, %0d bytes, %0d SDRAM writes, %0d refreshes, mod, DIP, reset",
                  received,writes,refreshes);
+`ifndef S16B
         fio('h55, 2);
         fio('h53, 'haa);
         gp[18] = 1;
@@ -138,6 +147,7 @@ module transfer_tb;
         end
         finish_file();
         $display("PASS 128-byte EEPROM restore and upload");
+`endif
         raster();
         $finish;
     end

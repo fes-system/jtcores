@@ -27,3 +27,16 @@ for width in 22 23; do
         "$sdram/sdram_tb.sv"
     timeout 90 "obj-$width/Vsdram_tb"
 done
+
+# System 16B runs at 50.347 MHz
+# and requests 32-bit bursts from all four banks.
+project="$jt/fes/ports/mister.jts16b"
+mkdir obj-s16b
+cp OWNER obj-s16b/
+verilator --binary --timing -j 4 -UVERILATOR --timescale 1ps/1ps \
+    --Mdir obj-s16b --top-module sdram_tb -GAW=22 -DS16B \
+    -DJTFRAME_RFSH_M="11'd1611" -DJTFRAME_SHIFT=1 -DJTFRAME_180SHIFT=0 \
+    "$oss/cores/fes-common/sim/sdram/fes_sdram_chip.v" \
+    "$oss/boards/de25nano/mister_shell/sys/fes_sdram_capture.v" \
+    "$project/jtframe_board_sdram.v" "$project"/jtframe_sdram64*.v "$sdram/sdram_tb.sv"
+timeout 90 obj-s16b/Vsdram_tb

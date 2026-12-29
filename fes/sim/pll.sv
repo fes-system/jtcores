@@ -9,16 +9,35 @@ module pll(input wire refclk, rst, output logic locked,
         outclk_2 = 0;
         outclk_3 = 0;
     end
-    always #5208 outclk_0 = ~outclk_0;
+`ifdef S16B
+    localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 2483;
+`else
+    localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 7500;
+`endif
+    always #HALF_PERIOD outclk_0 = ~outclk_0;
     initial begin
-        #7500;
-        forever #5208 outclk_1 = ~outclk_1;
+`ifdef S16B
+        forever begin
+            @(posedge outclk_2);
+            #CAPTURE_PHASE outclk_1 = 1;
+            #(2 * HALF_PERIOD) outclk_1 = 0;
+        end
+`else
+        #CAPTURE_PHASE;
+        forever #HALF_PERIOD outclk_1 = ~outclk_1;
+`endif
     end
     always @(posedge outclk_0) outclk_2 <= ~outclk_2;
     always @(posedge outclk_2) outclk_3 <= ~outclk_3;
+`ifdef S16B
+    // 348 VCO clocks, or 144 ns. Game clocks are rounded to whole ps.
+    initial outclk_4 = 0;
+    always #72000 outclk_4 = ~outclk_4;
+`else
     logic [3:0] divider = 0;
     always @(posedge outclk_0) divider <= divider + 1'd1;
     assign outclk_4 = divider[3];
+`endif
     bit ready, lost_lock;
     always @(posedge refclk) ready <= !rst;
     assign locked = ready && !lost_lock;

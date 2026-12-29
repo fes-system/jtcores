@@ -11,7 +11,7 @@ top=$(basename "$bench" .sv)
 shift 3
 mapfile -t defines < <(cut -d'"' -f2 jtframe_emu.qsf | sed 's/^/-D/')
 mapfile -t files < <(awk '$3=="VERILOG_FILE"||$3=="SYSTEMVERILOG_FILE"{print $4}' files.qip | grep -vE '^(fx68k|uaddrPla)')
-verilator --binary --timing -j 4 -UVERILATOR --timescale 1ps/1ps -Wno-fatal \
+verilator --binary --timing -DFES_JTFRAME_SIM -j 4 -UVERILATOR --timescale 1ps/1ps -Wno-fatal \
     --Mdir "$obj" --top-module "$top" -I. -I"$sys" -I"$jt/fes/sim" "${defines[@]}" "${files[@]}" \
     "$sys"/sys/{altddio_out_cell.v,fes_sdram_capture.v,arcade_video.v,hps_io.sv} \
     "$sys"/{fes_mister_file_burst,fes_mister_hps_link}.v \
