@@ -11,6 +11,7 @@
 `endif
 
 module jts16b_game_sdram(
+    output [3:0] board_events,
     `include "jtframe_common_ports.inc"
     `include "jtframe_mem_ports.inc"
 );
@@ -146,6 +147,7 @@ jtframe_rsthold u_hold(
 );
 /* verilator tracing_on */
 jts16_game u_game(
+    .board_events ( board_events ),
     .rst        ( rst_h     ),
     .clk        ( clk       ),
     .rst24      ( rst24_h   ),

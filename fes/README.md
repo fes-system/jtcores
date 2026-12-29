@@ -17,6 +17,28 @@ CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
 Provide the QSound data named by the MRA for games that require it.
 
+## System 16B board status
+
+If the game stays black on DE25 Linux, turn **Board status** on in the
+core settings. The ten columns from left to right report activity since
+the last download. Green means a stage was observed, red means it was
+not. Turn the option off to see the game again. It starts off. Switching
+views sends no input and does not reset or pause the game.
+
+| Columns | Signal |
+| --- | --- |
+| 1 to 4 | At least one SDRAM write acknowledged in each bank, 0 to 3 |
+| 5 | The game came out of reset |
+| 6 | Main ROM data was ready during a processor request |
+| 7 | A work RAM write |
+| 8 | A palette write |
+| 9 | Display enabled after the first palette write |
+| 10 | A nonblack active pixel after display enable |
+
+An acknowledgement proves the request reached the memory controller.
+It does not verify the data at the pins. The indicators can light out of
+order. A game can leave an unused bank red.
+
 ## Reproduce the projects
 
 Use a clean checkout of this fork and a sibling FES checkout with shared-fork

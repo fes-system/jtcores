@@ -12,7 +12,7 @@
 -    "OD,Turbo,Off,On;OC,Show credits in pause,On,Off;",
 -    "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Button 6,Start,Coin,Pause,Test,Service;",
 -    "jn,A,B,X,Y,L,R,Start,Select,L2,R2,L3;R0,Reset;"
-+    "JTS16B;;DIP;",
++    "JTS16B;;DIP;OB,Board status,Off,On;",
 +    "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Start,Coin,Pause,Test,Service;",
 +    "jn,A,B,X,Y,L,Start,Select,L2,R2,L3;R0,Reset;"
  };
@@ -213,3 +213,115 @@
 +// 50 MHz reference and 12 VCO ticks (4.966 ns) to the fast game clock.
  (* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
  reg [1:0] lock_stable = 0;
+--- a/jts16_game.v
++++ b/jts16_game.v
+@@ -3,6 +3,7 @@
+  * Date: 6-3-2021 */
+ 
+ module jts16_game(
++    output reg [3:0] board_events,
+     `include "jtframe_game_ports.inc" // see $JTFRAME/hdl/inc/jtframe_game_ports.inc
+ );
+ 
+@@ -66,6 +67,15 @@
+ wire        snd_irqn, snd_ack;
+ 
+ wire        flip, video_en, sound_en;
++
++// System 16B board test. Observe the actual CPU and video buses even
++// while the picture is black. These flags never feed back into the game.
++always @(posedge clk) begin
++    if (rst) board_events <= 0;
++    else board_events <= board_events | {
++        video_en && board_events[2], pal_cs && !main_rnw, ram_cs && !main_rnw, main_cs && main_ok
++    };
++end
+ 
+ // Cabinet inputs
+ wire [ 7:0] dipsw_a, dipsw_b;
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -11,6 +11,7 @@
+ `endif
+ 
+ module jts16b_game_sdram(
++    output [3:0] board_events,
+     `include "jtframe_common_ports.inc"
+     `include "jtframe_mem_ports.inc"
+ );
+@@ -146,6 +147,7 @@
+ );
+ /* verilator tracing_on */
+ jts16_game u_game(
++    .board_events ( board_events ),
+     .rst        ( rst_h     ),
+     .clk        ( clk       ),
+     .rst24      ( rst24_h   ),
+--- a/jtframe_game_instance.v
++++ b/jtframe_game_instance.v
+@@ -52,6 +52,7 @@
+ 
+ `GAMETOP
+ u_game(
++    .board_events ( board_events ),
+     .rst         ( game_rst       ),
+     // The main clock is always the same one as the SDRAM
+     .clk         ( clk_rom        ),
+--- a/jtframe_emu.sv
++++ b/jtframe_emu.sv
+@@ -257,6 +257,7 @@
+ 
+ localparam COLORW=`JTFRAME_COLORW;
+ 
++wire [3:0] board_events;
+ wire [COLORW-1:0] red, green, blue;
+ wire              LHBL, LVBL;
+ wire              hs, vs, sample;
+@@ -288,6 +289,34 @@
+ 
+ // FES: declare game signals before either instance uses them.
+ `include "jtframe_game_instance.v"
++
++// Board status is a read-only service view. Use the native blanking
++// signals, not sync polarity or the game's display enable: they run even
++// before the CPU turns video on. All taps use the 50 MHz game clock.
++reg [3:0] programmed = 0;
++reg released = 0, picture = 0;
++reg [8:0] board_x = 0;
++wire [9:0] milestones = {picture, board_events, released, programmed};
++wire [3:0] column = board_x[8:5];
++wire passed = column < 10 && milestones[column];
++wire panel = status[11] && LHBL && LVBL;
++wire bar = |board_x[4:1];
++
++always @(posedge clk_sys) begin
++    if (sys_rst || (ioctl_rom && ioctl_wr && ioctl_addr == 0))
++        programmed <= 0;
++    else if (prog_we && prog_ack)
++        programmed[prog_ba] <= 1;
++    if (game_rst) begin
++        released <= 0;
++        picture  <= 0;
++    end else begin
++        released <= 1;
++        if (board_events[3] && pxl_cen && LHBL && LVBL && |{red,green,blue}) picture <= 1;
++    end
++    if (!LHBL) board_x <= 0;
++    else if (pxl_cen) board_x <= board_x + 1'd1;
++end
+ 
+ jtframe_mister #(
+     .SDRAMW         ( SDRAMW         ),
+@@ -316,9 +345,9 @@
+     .show_osd       ( show_osd       ),
+     .OSD_STATUS     ( OSD_STATUS     ),
+     // Base video
+-    .game_r         ( red            ),
+-    .game_g         ( green          ),
+-    .game_b         ( blue           ),
++    .game_r         ( panel ? {COLORW{bar && !passed}} : red   ),
++    .game_g         ( panel ? {COLORW{bar &&  passed}} : green ),
++    .game_b         ( panel ? {COLORW{1'b0}}           : blue  ),
+     .LHBL           ( LHBL           ),
+     .LVBL           ( LVBL           ),
+     .hs             ( hs             ),

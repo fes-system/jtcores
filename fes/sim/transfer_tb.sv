@@ -149,6 +149,26 @@ module transfer_tb;
         $display("PASS 128-byte EEPROM restore and upload");
 `endif
         raster();
+`ifdef S16B
+        // The short file only touches bank zero. A valid raster and
+        // release from reset do not imply that later banks were written.
+        if (dut.programmed != 4'b0001 || !dut.released || dut.panel)
+            $fatal(1, "wrong startup milestones or panel enabled by default");
+        user_cmd('h1e, 'h800, 0);
+        @(negedge dut.LHBL);
+        wait(dut.LVBL && dut.LHBL);
+        wait(dut.board_x == 12);
+        if (!dut.panel || dut.u_frame.game_g != '1 || |{dut.u_frame.game_r,dut.u_frame.game_b})
+            $fatal(1, "first stripe did not report the SDRAM write");
+        wait(dut.board_x == 44);
+        if (!dut.panel || dut.u_frame.game_r != '1 || |{dut.u_frame.game_g,dut.u_frame.game_b})
+            $fatal(1, "unwritten bank marked as written");
+        user_cmd('h1e, 0, 0);
+        if (dut.status[11] || dut.game_rst ||
+            {dut.u_frame.game_r,dut.u_frame.game_g,dut.u_frame.game_b} != {dut.red,dut.green,dut.blue})
+            $fatal(1, "board status changed the game or did not close");
+        $display("PASS System 16B board status on and off");
+`endif
         $finish;
     end
     initial begin

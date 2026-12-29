@@ -52,6 +52,7 @@ assign sim_dwnld_busy = dwnld_busy;
 
 `GAMETOP
 u_game(
+    .board_events ( board_events ),
     .rst         ( game_rst       ),
     // The main clock is always the same one as the SDRAM
     .clk         ( clk_rom        ),
