@@ -23,16 +23,22 @@ module sdram_tb #(parameter integer AW = 22);
     bit pin_drive;
     bit clk_dq;
     int cycles;
-    localparam int WINDOW = 6_144_394;  // 64 ms rounded up at 10416 ps
+    // Round down to whole ps. The chip launches on the falling edge.
+`ifdef S16B
+    localparam int HALF_PERIOD = 9931, PHASE = 2483;
+    localparam logic [12:0] MODE = 13'h231;
+`else
+    localparam int HALF_PERIOD = 5208, PHASE = 7500;
+    localparam logic [12:0] MODE = 13'h232;
+`endif
+    localparam int WINDOW = int'((64'd64_000_000_000 + 2*HALF_PERIOD-1) / (2*HALF_PERIOD));
 
-    // Round down the period to whole picoseconds, i.e. slightly faster.
-    always #5208 clk = !clk;
+    always #HALF_PERIOD clk = !clk;
     initial begin
-        #7500;
-        forever #5208 clk_dq = !clk_dq;
+        #PHASE;
+        forever #HALF_PERIOD clk_dq = !clk_dq;
     end
-    // The chip model drives at launch. Delay DQ by half a period to model
-    // transit through the pins so a capture 12.71 ns later gets this beat.
+    // Delay the pin data by half a controller period for board transit.
     always @(posedge clk) begin
         pin_data <= chip_data;
         pin_drive <= drive;
@@ -44,7 +50,7 @@ module sdram_tb #(parameter integer AW = 22);
 
     always @(negedge clk) begin
         if (!rst && !cs_n && !ras_n && !cas_n && !we_n) begin
-            if (!((ba == 0 && a == 13'h232) || (ba == 2 && a == 0)))
+            if (!((ba == 0 && a == MODE) || (ba == 2 && a == 0)))
                 $fatal(1, "wrong mode register bank=%0d data=%h", ba, a);
         end
     end
@@ -64,7 +70,7 @@ module sdram_tb #(parameter integer AW = 22);
         .sdram_nwe(we_n), .sdram_ncas(cas_n), .sdram_nras(ras_n), .sdram_ncs(cs_n), .sdram_cke(cke)
     );
 
-    fes_sdram_chip #(.CLK_PS(10416), .T_INIT_PS(100_000_000), .EXPECT_EMRS(1)) chip (
+    fes_sdram_chip #(.CLK_PS(2*HALF_PERIOD), .T_INIT_PS(100_000_000), .EXPECT_EMRS(1)) chip (
         .clk(!clk), .cke, .cs_n, .ras_n, .cas_n, .we_n, .ba, .a, .dqm,
         .dq_in(dq), .dq_in_oe(dut.u_sdram.dq_oe), .fault('0),
         .dq_out(chip_data), .drive, .violations, .refreshes, .activates, .columns
@@ -104,7 +110,7 @@ module sdram_tb #(parameter integer AW = 22);
 
     task automatic read_bank(input int bank, slot);
         int beats;
-        beats = bank == 1 ? 2 : 4;
+        beats = MODE == 13'h231 || bank == 1 ? 2 : 4;
         addr[bank] = address(slot);
         rd[bank] = 1;
         do @(negedge clk); while (!ack[bank]);

@@ -9,10 +9,23 @@ module pll(input wire refclk, rst, output logic locked,
         outclk_2 = 0;
         outclk_3 = 0;
     end
-    always #5208 outclk_0 = ~outclk_0;
+`ifdef S16B
+    localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 2483;
+`else
+    localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 7500;
+`endif
+    always #HALF_PERIOD outclk_0 = ~outclk_0;
     initial begin
-        #7500;
-        forever #5208 outclk_1 = ~outclk_1;
+`ifdef S16B
+        forever begin
+            @(posedge outclk_2);
+            #CAPTURE_PHASE outclk_1 = 1;
+            #(2 * HALF_PERIOD) outclk_1 = 0;
+        end
+`else
+        #CAPTURE_PHASE;
+        forever #HALF_PERIOD outclk_1 = ~outclk_1;
+`endif
     end
     always @(posedge outclk_0) outclk_2 <= ~outclk_2;
     always @(posedge outclk_2) outclk_3 <= ~outclk_3;

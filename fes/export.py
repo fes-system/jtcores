@@ -11,8 +11,8 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-CORES = ("cps1", "cps15", "cps2")
-MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16")
+CORES = ("cps1", "cps15", "cps2", "s16b")
+MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255")
 # The shell owns the framebuffer, presentation and capture. The kit sends
 # byte-wide downloads to hps_io instead of notifying a DDR staging address.
 OMIT = {"JTFRAME_MR_DDRLOAD", "JTFRAME_VERTICAL", "MISTER_FB", "JTFRAME_REGRESSION",
@@ -27,7 +27,7 @@ def run(*cmd, cwd=ROOT):
     return subprocess.run(cmd, check=True, cwd=cwd, text=True, stdout=subprocess.PIPE).stdout
 
 
-def macros(lines):
+def macros(lines, core):
     # Select JTFRAME’s M20K RAM inference path for the DE25.
     result = {"JTFRAME_NO_DB15": "1", "FAMILY_AGILEX5": "1"}
     for line in lines.splitlines():
@@ -37,9 +37,16 @@ def macros(lines):
         name, value = match.groups()
         if name not in OMIT:
             result[name] = value or "1"
-    for name, value in {"FAMILY_AGILEX5": "1", "JTFRAME_SDRAM96": "1", "JTFRAME_180SHIFT": "1",
-                        "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
-                        "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64"}.items():
+    expected = {
+        "FAMILY_AGILEX5": "1", "JTFRAME_SDRAM96": "1", "JTFRAME_180SHIFT": "1",
+        "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
+        "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64",
+    }
+    if core == "s16b":
+        expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="5", JTFRAME_MCLK="50347216",
+                        JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1")
+        expected["JTFRAME_SDRAM96"] = None
+    for name, value in expected.items():
         if result.get(name) != value:
             raise ValueError(f"review DE25 adapter for {name}")
     return "".join(f'set_global_assignment -name VERILOG_MACRO "{k}={v}"\n'
@@ -54,17 +61,26 @@ def project(core, scratch, jtframe, out):
     run(jtframe, "files", "plain", core, "-t", "mister", "--local", cwd=work)
     defines = run(jtframe, "cfgstr", core, "-t", "mister", "--nodbg", "-o", "quartus", cwd=work)
     out.mkdir(parents=True)
-    (out / "jtframe_emu.qsf").write_text(macros(defines))
+    (out / "jtframe_emu.qsf").write_text(macros(defines, core))
     shutil.copyfile(ROOT / "LICENSE", out / "LICENSE")
     shutil.copytree(FES / "sdram/rtl", out / "rtl")
     (out / "fes").mkdir()
-    shutil.copyfile(FES / "sdram/sdram.toml", out / "fes/sdram.toml")
+    memory = "s16b-sdram.toml" if core == "s16b" else "sdram/sdram.toml"
+    shutil.copyfile(FES / memory, out / "fes/sdram.toml")
     shutil.copyfile(FES / f"{core}-signoff.toml", out / "fes/signoff.toml")
     shutil.copyfile(FES / f"{core}.toml", out / "fes/port.toml")
+    if core == "s16b":
+        shutil.copyfile(FES / "s16b-pll.v", out / "rtl/pll/pll_0002.v")
     paths = []
     for line in (work / "files").read_text().splitlines():
         src = ROOT / line
         if src.suffix in (".sdc", ".qip"):
+            # Use only the shell timing constraints. Keep all game paths single-cycle.
+            if core == "s16b" and line in (
+                    "cores/s16/syn/timing.sdc", "cores/s16b/syn/timing.sdc",
+                    "modules/jt8051/syn/timing.sdc", "modules/jtframe/target/mister/syn/pll6293.qip",
+                    "modules/jtframe/target/mister/syn/sdram_clk48.sdc"):
+                continue
             if src.name not in ("sys.qip", "pll.qip", "pll6000.qip", "sdram_clk96.sdc"):
                 raise ValueError(f"unexpected board dependency: {src}")
             continue
@@ -84,6 +100,15 @@ def project(core, scratch, jtframe, out):
               JT / "hdl/video/logomap.hex", ROOT / "cores/cps1/hdl/turbo.vh",
               ROOT / "cores/cps1/hdl/pal_lut.hex", ROOT / "modules/fx68k/hdl/microrom.mem",
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
+    if core == "s16b":
+        paths = [src for src in paths if src.name not in ("turbo.vh", "pal_lut.hex")]
+        # JTFRAME emits the controller store as a binary text file with
+        # a .uc suffix. Use the shell's supported memory-file extension.
+        (work / "jt8051.uc").rename(work / "jt8051.mem")
+        ctrl = work / "jt8051.vh"
+        assert ctrl.read_text().count('"jt8051.uc"') == 1
+        ctrl.write_text(ctrl.read_text().replace('"jt8051.uc"', '"jt8051.mem"'))
+        paths += [ctrl, work / "jt8051.mem", work / "jt8051_param.vh", work / "fir_192k_4k.hex"]
     if core == "cps15":
         paths.append(ROOT / "cores/cps15/hdl/mappers.inc")
     if core == "cps1":
@@ -98,6 +123,8 @@ def project(core, scratch, jtframe, out):
         kind = "VERILOG_INCLUDE" if name == "jtframe_game_instance.v" else KINDS[src.suffix]
         shutil.copyfile(src, out / name)
         entries.append(f"set_global_assignment -name {kind}_FILE {name}\n")
+    if core == "s16b":
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s16b.patch", cwd=out)
     if core == "cps15":
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "cps15-palette.patch", cwd=out)
     (out / "files.qip").write_text("".join(sorted(entries)))
@@ -106,6 +133,7 @@ def project(core, scratch, jtframe, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fes", type=Path, required=True, help="FES repository root")
+    parser.add_argument("--core", choices=CORES, help="export just one board")
     parser.add_argument("--check", action="store_true", help="compare without updating snapshots")
     args = parser.parse_args()
     scanner = args.fes.resolve() / "sources/misteross/scripts/port_licenses.py"
@@ -123,14 +151,14 @@ def main():
         jtframe = scratch / "jtframe"
         run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
-        run(jtframe, "mra", *CORES, "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
+        run(jtframe, "mra", "cps1", "cps15", "cps2", "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
             "--path", scratch)
         for patch in ("target.patch", "sdram/de25.patch", "sprites.patch", "audio.patch"):
             for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):
                 (scratch / name).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(ROOT / name, scratch / name)
             run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / patch, cwd=scratch)
-        for core in CORES:
+        for core in ((args.core,) if args.core else CORES):
             dest = FES / "ports" / f"mister.jt{core}"
             out = scratch / "projects" / dest.name
             project(core, scratch, jtframe, out)

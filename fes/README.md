@@ -1,4 +1,4 @@
-# Capcom CPS-1, CPS-1.5 and CPS-2 on the FES DE25
+# Capcom CPS and Sega System 16B on the FES DE25
 
 These experimental projects use JTFRAME's MiSTer target, the upstream game
 RTL and its memory and sound generators. No project includes game media.
@@ -11,6 +11,7 @@ core and reads the controller labels and settings from the MRA.
 | JTCPS1 | `mister.jtcps1` | FM and ADPCM |
 | JTCPS15 | `mister.jtcps15` | QSound |
 | JTCPS2 | `mister.jtcps2` | QSound |
+| JTS16B | `mister.jts16b` | YM2151 and uPD7759 |
 
 CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
@@ -22,20 +23,20 @@ Use a clean checkout of this fork and a sibling FES checkout with shared-fork
 support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff. The test benches use Verilator 5 and a C++ compiler.
 
 ```sh
-git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16
+git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16 modules/jt7759 modules/jt8255
 python3 fes/export.py --fes ../fes --check
 bash fes/sdram/test.sh ../fes
 bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh all three exports. Review any obsolete file reported
+Omit `--check` to refresh all four exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
 avoids running a fork's build scripts or following symlinks on the farm.
 The licence record includes the headers, initialisation files and generated
-HDL. The four submodules and the parent carry GPL version 3 licence texts.
+HDL. The six submodules and the parent carry GPL version 3 licence texts.
 
 ## Adapter
 
@@ -43,12 +44,12 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   `hps_io`. Status bit 0 holds the game in reset during file transfers.
   The downloader remains active. A byte in transit and an outstanding
   SDRAM write both stall the next host word, including during refresh.
-  The shell receives the native 384 × 224 image with the original sync
+  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16B) image with the original sync
   timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports
   signed stereo audio. The alternate DDR address loader and DB15 are unused.
 * `sdram/de25.patch` gives the board independent byte masks, CAS 3,
   an extended mode write, a registered output enable and bounded refresh.
-  One PLL uses the board's 50 MHz pin. The controller runs at 96 MHz,
+  One PLL uses the board's 50 MHz pin. The CPS controller runs at 96 MHz,
   with a separate 96 MHz capture phase and 48 and 24 MHz machine clocks.
   A fifth output at 6 MHz qualifies the IOPLL lock before releasing reset
   at 96 MHz. Both stages assert asynchronously and release on clock edges.
@@ -59,6 +60,13 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
+* System 16B uses a 50.347 MHz controller and a 25.174 MHz auxiliary clock
+  from the same 50 MHz reference. The pixel enable divides the controller by
+  eight. The SDRAM uses two-word bursts and samples the pins at +2483 ps.
+  The registered data hand-off is four clocks after READ. `s16b.patch` keeps
+  the conservative write schedule and issues six refreshes every 1611 clocks.
+  The exporter includes the generated JT8051 control store as a binary text
+  file named `jt8051.mem`. The game data comes from the user's own set.
 * `sprites.patch` splits the sprite line buffer into two opposite banks
   for drawing and erasing. The CPS-2 coordinate RAM uses the frame write
   port during reset. Registered bypasses preserve same-cycle write data
@@ -79,7 +87,7 @@ HDL. The four submodules and the parent carry GPL version 3 licence texts.
   every clock, including coefficient changes, bypass and both signed limits.
 * `sim/transfer_tb.sv` drives the shell HPS link and alternating burst banks
   into each project. It checks controllers, header and payload byte order,
-  masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback,
+  masked SDRAM writes during refresh, volume, DIP settings, EEPROM readback on CPS,
   reset and the active raster. The simulated PLL and upstream simulation versions of the
   CPUs are only for this test. No gameplay or audio quality can be inferred
   from synthetic input.
