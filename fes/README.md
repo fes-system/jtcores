@@ -124,6 +124,10 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
 * The [original CPS-1 diagnostic](diagnostic/README.md) runs its 68000
   program from SDRAM and changes the backdrop in response to both pads.
   It is a standalone MRA that requires no external ROMs.
+* The [System 16B RAM check](diagnostic/README.md#system-16b-work-ram-test)
+  boots from a standalone MRA and displays green after comparing all
+  8,192 words. The simulation also checks the palette writes and the
+  startup indicators.
 * Each project uses the same generic MiSTer shell producer. Check the
   metadata, licences, clock plan and reviewed tables separately. A trial fit
   needs Quartus Pro 26.3 through the FES scheduler. Only a pin on the

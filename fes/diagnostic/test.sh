@@ -12,6 +12,9 @@ python3 -B "$jt/fes/diagnostic/make_audio.py" "$work"
 for mra in "FES CPS-1 Diagnostic.mra" "FES CPS-1.5 Diagnostic.mra" "FES FM Check.mra" "FES OKI Check.mra"; do
     cmp "$jt/fes/diagnostic/$mra" "$work/$mra"
 done
+python3 -B "$jt/fes/diagnostic/make_s16b.py" "$work" --hex
+cmp "$jt/fes/diagnostic/FES System 16B RAM Check.mra" "$work/FES System 16B RAM Check.mra"
+
 for n in 1 15; do
     cd "$jt/fes/ports/mister.jtcps$n"
     obj="$work/cps$n"
@@ -24,3 +27,12 @@ for n in 1 15; do
         "$fes/sources/misteross/cores/fes-common/sim/sdram/fes_sdram_chip.v"
     timeout 600 stdbuf -oL "$obj/Vdiagnostic_tb" +ROM="$work/$rom" "${@:3}"
 done
+
+echo 'System 16B work RAM test'
+cd "$jt/fes/ports/mister.jts16b"
+obj="$work/s16b"
+mkdir "$obj"
+cp "$work/OWNER" "$obj/"
+bash "$jt/fes/sim/build.sh" "$sys" "$obj" "$jt/fes/diagnostic/ramcheck_tb.sv" \
+    "$fes/sources/misteross/cores/fes-common/sim/sdram/fes_sdram_chip.v"
+timeout 300 stdbuf -oL "$obj/Vramcheck_tb" +ROM="$work/ramcheck.hex"
