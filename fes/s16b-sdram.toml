@@ -1,5 +1,5 @@
 # FES: JTFRAME at 50.347 MHz, four banks on one IS42VM16320G-6.
-# Pin capture at +2483 ps, rising-edge hand-off four clocks after READ.
+# Pin capture at +7862 ps, rising-edge hand-off four clocks after READ.
 version = 1
 cas_latency = 3
 read_clock = 4

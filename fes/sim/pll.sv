@@ -10,7 +10,7 @@ module pll(input wire refclk, rst, output logic locked,
         outclk_3 = 0;
     end
 `ifdef S16B
-    localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 2483;
+    localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 7862;
 `else
     localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 7500;
 `endif

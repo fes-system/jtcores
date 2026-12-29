@@ -51,6 +51,8 @@ module ramcheck_tb;
         if (de && pixel && !dut.panel && green > 120 && red < 30 && blue < 30 && colours == 2048) begin
             if (dut.milestones != 10'b1111110001)
                 $fatal(1,"unexpected startup flags %b", dut.milestones);
+            if (dut.memory_events !== 10'b0001111111)
+                $fatal(1,"unexpected memory indicators %b", dut.memory_events);
             $display("PASS System 16B %d RAM writes and reads, %d palette writes, green video",reads,colours);
             $finish;
         end

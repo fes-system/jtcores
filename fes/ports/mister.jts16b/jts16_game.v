@@ -4,6 +4,7 @@
 
 module jts16_game(
     output reg [3:0] board_events,
+    output     [3:0] board_access,
     `include "jtframe_game_ports.inc" // see $JTFRAME/hdl/inc/jtframe_game_ports.inc
 );
 
@@ -76,6 +77,9 @@ always @(posedge clk) begin
         video_en && board_events[2], pal_cs && !main_rnw, ram_cs && !main_rnw, main_cs && main_ok
     };
 end
+
+assign board_access = {char_cs && !main_rnw, vram_cs && main_rnw,
+                       vram_cs && !main_rnw, ram_cs && main_rnw && !xram_cs};
 
 // Cabinet inputs
 wire [ 7:0] dipsw_a, dipsw_b;

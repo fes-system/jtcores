@@ -258,6 +258,7 @@ wire [ 8:0] gun_1p_x, gun_1p_y, gun_2p_x, gun_2p_y;
 localparam COLORW=`JTFRAME_COLORW;
 
 wire [3:0] board_events;
+wire [9:0] memory_events;
 wire [COLORW-1:0] red, green, blue;
 wire              LHBL, LVBL;
 wire              hs, vs, sample;
@@ -296,11 +297,13 @@ wire [63:0] game_ddr_din, game_ddr_dout;
 reg [3:0] programmed = 0;
 reg released = 0, picture = 0;
 reg [8:0] board_x = 0;
+reg [7:0] board_y = 0;
 wire [9:0] milestones = {picture, board_events, released, programmed};
 wire [3:0] column = board_x[8:5];
-wire passed = column < 10 && milestones[column];
+wire [9:0] indicators = board_y[7] ? memory_events : milestones;
+wire passed = column < 10 && indicators[column];
 wire panel = status[11] && LHBL && LVBL;
-wire bar = |board_x[4:1];
+wire bar = |board_x[4:1] && board_y != 127 && board_y != 128;
 
 always @(posedge clk_sys) begin
     if (sys_rst || (ioctl_rom && ioctl_wr && ioctl_addr == 0))
@@ -314,6 +317,8 @@ always @(posedge clk_sys) begin
         released <= 1;
         if (board_events[3] && pxl_cen && LHBL && LVBL && |{red,green,blue}) picture <= 1;
     end
+    if (!LVBL) board_y <= 0;
+    else if (LHBL && pxl_cen && board_x == 0) board_y <= board_y + 1'd1;
     if (!LHBL) board_x <= 0;
     else if (pxl_cen) board_x <= board_x + 1'd1;
 end

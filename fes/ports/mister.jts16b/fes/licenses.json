@@ -1826,6 +1826,12 @@
       "path": "s16b-ram.v"
     },
     {
+      "basis": "header",
+      "copyright": [],
+      "license": "GPL-3.0-only",
+      "path": "s16b-readback.v"
+    },
+    {
       "basis": "repository: LICENSE",
       "copyright": [
         "Copyright (c) 2004, 2005, Arnim Laeuger (arniml@opencores.org)"

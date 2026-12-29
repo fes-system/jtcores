@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // FES: One fixed PLL from CLK_50M. With a 2416.67 MHz VCO, outclk_1
-// samples the SDRAM pins 6 VCO periods after the controller's edge.
+// samples the SDRAM pins 19 VCO periods after the controller's edge.
 module pll_0002 (
     input wire refclk,
     input wire rst,
@@ -20,7 +20,7 @@ module pll_0002 (
         .phase_shift0("0 ps"),
         .duty_cycle0(50),
         .output_clock_frequency1("50.347222 MHz"),
-        .phase_shift1("2483 ps"),
+        .phase_shift1("7862 ps"),
         .duty_cycle1(50),
         .output_clock_frequency2("50.347222 MHz"),
         .phase_shift2("0 ps"),

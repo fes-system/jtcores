@@ -156,13 +156,18 @@ module transfer_tb;
             $fatal(1, "wrong startup milestones or panel enabled by default");
         user_cmd('h1e, 'h800, 0);
         @(negedge dut.LHBL);
-        wait(dut.LVBL && dut.LHBL);
+        wait(dut.LVBL && dut.LHBL && dut.board_y == 4);
         wait(dut.board_x == 12);
         if (!dut.panel || dut.u_frame.game_g != '1 || |{dut.u_frame.game_r,dut.u_frame.game_b})
             $fatal(1, "first stripe did not report the SDRAM write");
         wait(dut.board_x == 44);
         if (!dut.panel || dut.u_frame.game_r != '1 || |{dut.u_frame.game_g,dut.u_frame.game_b})
             $fatal(1, "unwritten bank marked as written");
+        wait(dut.board_y == 160 && dut.board_x == 12);
+        if (!dut.panel || dut.indicators != dut.memory_events ||
+            dut.u_frame.game_g != {5{dut.memory_events[0]}} ||
+            dut.u_frame.game_r != {5{!dut.memory_events[0]}})
+            $fatal(1, "wrong readback stripe");
         user_cmd('h1e, 0, 0);
         if (dut.status[11] || dut.game_rst ||
             {dut.u_frame.game_r,dut.u_frame.game_g,dut.u_frame.game_b} != {dut.red,dut.green,dut.blue})

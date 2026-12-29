@@ -25,7 +25,7 @@ module sdram_tb #(parameter integer AW = 22);
     int cycles;
     // Round down to whole ps. The chip launches on the falling edge.
 `ifdef S16B
-    localparam int HALF_PERIOD = 9931, PHASE = 2483;
+    localparam int HALF_PERIOD = 9931, PHASE = 7862;
     localparam logic [12:0] MODE = 13'h231;
 `else
     localparam int HALF_PERIOD = 5208, PHASE = 7500;
@@ -46,7 +46,17 @@ module sdram_tb #(parameter integer AW = 22);
         if (violations != 0) $fatal(1, "chip violation");
         if (cycles > 7000000) $fatal(1, "timeout");
     end
+`ifdef S16B
+    // Also exercise a later arrival, 5 ns beyond the nominal model.
+    bit late;
+    initial late = $test$plusargs("late");
+    wire [16:0] slower;
+    assign #5000 slower = {pin_drive, pin_data};
+    wire [16:0] arrival = late ? slower : {pin_drive, pin_data};
+    assign dq = arrival[16] ? arrival[15:0] : 16'hzzzz;
+`else
     assign dq = pin_drive ? pin_data : 16'hzzzz;
+`endif
 
     always @(negedge clk) begin
         if (!rst && !cs_n && !ras_n && !cas_n && !we_n) begin
