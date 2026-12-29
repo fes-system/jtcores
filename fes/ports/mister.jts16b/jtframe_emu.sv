@@ -257,6 +257,7 @@ wire [ 8:0] gun_1p_x, gun_1p_y, gun_2p_x, gun_2p_y;
 
 localparam COLORW=`JTFRAME_COLORW;
 
+wire [3:0] board_events;
 wire [COLORW-1:0] red, green, blue;
 wire              LHBL, LVBL;
 wire              hs, vs, sample;
@@ -289,6 +290,34 @@ wire [63:0] game_ddr_din, game_ddr_dout;
 // FES: declare game signals before either instance uses them.
 `include "jtframe_game_instance.v"
 
+// Board status is a read-only service view. Use the native blanking
+// signals, not sync polarity or the game's display enable: they run even
+// before the CPU turns video on. All taps use the 50 MHz game clock.
+reg [3:0] programmed = 0;
+reg released = 0, picture = 0;
+reg [8:0] board_x = 0;
+wire [9:0] milestones = {picture, board_events, released, programmed};
+wire [3:0] column = board_x[8:5];
+wire passed = column < 10 && milestones[column];
+wire panel = status[11] && LHBL && LVBL;
+wire bar = |board_x[4:1];
+
+always @(posedge clk_sys) begin
+    if (sys_rst || (ioctl_rom && ioctl_wr && ioctl_addr == 0))
+        programmed <= 0;
+    else if (prog_we && prog_ack)
+        programmed[prog_ba] <= 1;
+    if (game_rst) begin
+        released <= 0;
+        picture  <= 0;
+    end else begin
+        released <= 1;
+        if (board_events[3] && pxl_cen && LHBL && LVBL && |{red,green,blue}) picture <= 1;
+    end
+    if (!LHBL) board_x <= 0;
+    else if (pxl_cen) board_x <= board_x + 1'd1;
+end
+
 jtframe_mister #(
     .SDRAMW         ( SDRAMW         ),
     .BUTTONS        (`JTFRAME_BUTTONS),
@@ -316,9 +345,9 @@ u_frame(
     .show_osd       ( show_osd       ),
     .OSD_STATUS     ( OSD_STATUS     ),
     // Base video
-    .game_r         ( red            ),
-    .game_g         ( green          ),
-    .game_b         ( blue           ),
+    .game_r         ( panel ? {COLORW{bar && !passed}} : red   ),
+    .game_g         ( panel ? {COLORW{bar &&  passed}} : green ),
+    .game_b         ( panel ? {COLORW{1'b0}}           : blue  ),
     .LHBL           ( LHBL           ),
     .LVBL           ( LVBL           ),
     .hs             ( hs             ),

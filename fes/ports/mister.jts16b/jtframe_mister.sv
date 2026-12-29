@@ -768,7 +768,7 @@ end endgenerate
 
 // FES: the shell's hps_io reads its configuration from a parameter.
 localparam CONF_STR = {
-    "JTS16B;;DIP;",
+    "JTS16B;;DIP;OB,Board status,Off,On;",
     "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Start,Coin,Pause,Test,Service;",
     "jn,A,B,X,Y,L,Start,Select,L2,R2,L3;R0,Reset;"
 };

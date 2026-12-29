@@ -3,6 +3,7 @@
  * Date: 6-3-2021 */
 
 module jts16_game(
+    output reg [3:0] board_events,
     `include "jtframe_game_ports.inc" // see $JTFRAME/hdl/inc/jtframe_game_ports.inc
 );
 
@@ -66,6 +67,15 @@ wire [ 7:0] snd_latch;
 wire        snd_irqn, snd_ack;
 
 wire        flip, video_en, sound_en;
+
+// System 16B board test. Observe the actual CPU and video buses even
+// while the picture is black. These flags never feed back into the game.
+always @(posedge clk) begin
+    if (rst) board_events <= 0;
+    else board_events <= board_events | {
+        video_en && board_events[2], pal_cs && !main_rnw, ram_cs && !main_rnw, main_cs && main_ok
+    };
+end
 
 // Cabinet inputs
 wire [ 7:0] dipsw_a, dipsw_b;
