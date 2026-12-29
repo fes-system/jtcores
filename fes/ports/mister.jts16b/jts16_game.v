@@ -277,6 +277,7 @@ assign tile_bank = 0; // unused on S16A
 `endif
 /* verilator tracing_off */
 jts16_video u_video(
+    .clk96      ( clk96     ),
     .rst        ( rst       ),
     .clk        ( clk       ),
     .pxl2_cen   ( pxl2_cen  ),

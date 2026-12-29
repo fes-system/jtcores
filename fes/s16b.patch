@@ -55,3 +55,146 @@
                BAPRIO =1      // Bank requests are handled with higher priority to bank 0
                               // and lower to to bank 3
  )(
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -645,15 +645,6 @@
+ 
+ // Dual port BRAM for nvram and wram
+-jtframe_dual_ram16 #(
+-    .AW(14-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0),
+-    .SIMFILE("nvram.bin")
+-) u_bram_nvram(
+-    // Port 0 - nvram
+-    .clk0   ( clk ),
++fes_s16b_ram #(.AW(13)) u_bram_nvram(
++    .clk    ( clk       ),
+     .addr0  ( nvram_amux ),
+     .data0  ( nvram_dimx  ),
+@@ -661,5 +652,4 @@
+     .q0     ( nvram_dout ),
+     // Port 1 - wram
+-    .clk1   ( clk ),
+     .data1  ( xram_din ),
+     .addr1  ( main_addr[13:1] ),
+--- a/jts16_obj_ram.v
++++ b/jts16_obj_ram.v
+@@ -23,10 +23,6 @@
+ wire [ 1:0] cpu_we = ~dswn & {2{obj_cs}};
+ 
+-jtframe_dual_ram16 #(
+-    .AW(10),
+-    .SIMFILE("obj.bin")
+-) u_ram(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
++fes_s16b_ram #(.AW(10)) u_ram(
++    .clk    ( clk       ),
+ 
+     // CPU writes
+--- a/jtframe_obj_buffer.v
++++ b/jtframe_obj_buffer.v
+@@ -108,7 +108,6 @@
+ end
+ 
+-jtframe_dual_ram #(.AW(AW+1),.DW(EW)) u_line(
+-    .clk0   ( clk           ),
+-    .clk1   ( clk           ),
++fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
++    .clk    ( clk       ),
+     // Port 0
+     .data0  (wr_data[EW-1:0]),
+--- a/jts16_game.v
++++ b/jts16_game.v
+@@ -278,4 +278,5 @@
+ /* verilator tracing_off */
+ jts16_video u_video(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk       ),
+--- a/jts16_video.v
++++ b/jts16_video.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input              clk96,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -171,4 +172,5 @@
+ 
+ jts16_obj #(.MODEL(MODEL)) u_obj(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),
+--- a/jts16_obj.v
++++ b/jts16_obj.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input              clk96,
+     input              pxl_cen,   // pixel clock enable
+ 
+@@ -59,4 +60,5 @@
+ 
+ jts16_obj_ram u_ram(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),
+@@ -145,4 +147,5 @@
+     .ALPHA  (    0    )
+ ) u_line(
++    .clk96      ( clk96     ),
+     .clk        ( clk       ),
+     .LHBL       ( hsn       ),
+--- a/jts16_obj_ram.v
++++ b/jts16_obj_ram.v
+@@ -6,4 +6,5 @@
+     input              rst,
+     input              clk,
++    input   clk96,
+ 
+     // CPU interface
+@@ -24,4 +25,5 @@
+ 
+ fes_s16b_ram #(.AW(10)) u_ram(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+ 
+--- a/jtframe_obj_buffer.v
++++ b/jtframe_obj_buffer.v
+@@ -35,4 +35,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -109,4 +110,5 @@
+ 
+ fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+     // Port 0
+@@ -196,4 +198,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -219,4 +222,5 @@
+     .KEEP_OLD   ( KEEP_OLD    )
+ ) u_buffer(
++    .clk96      ( clk96       ),
+     .clk        ( clk         ),
+     .LHBL       ( LHBL        ),
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -646,4 +646,5 @@
+ // Dual port BRAM for nvram and wram
+ fes_s16b_ram #(.AW(13)) u_bram_nvram(
++    .clk96  ( clk96     ),
+     .clk    ( clk       ),
+     .addr0  ( nvram_amux ),

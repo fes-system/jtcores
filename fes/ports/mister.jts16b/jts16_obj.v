@@ -5,6 +5,7 @@
 module jts16_obj(
     input              rst,
     input              clk,
+    input              clk96,
     input              pxl_cen,   // pixel clock enable
 
     input              alt_bank,
@@ -58,6 +59,7 @@ wire [ 8:0] buf_addr;
 wire        buf_we;
 
 jts16_obj_ram u_ram(
+    .clk96      ( clk96     ),
     .rst       ( rst            ),
     .clk       ( clk            ),
     // CPU interface
@@ -144,6 +146,7 @@ jtframe_obj_buffer #(
     .AW     (    9    ),
     .ALPHA  (    0    )
 ) u_line(
+    .clk96      ( clk96     ),
     .clk        ( clk       ),
     .LHBL       ( hsn       ),
     .flip       ( 1'b0      ),

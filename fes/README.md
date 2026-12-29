@@ -65,6 +65,12 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   eight. The SDRAM uses two-word bursts and samples the pins at +2483 ps.
   The registered data hand-off is four clocks after READ. `s16b.patch` keeps
   the conservative write schedule and issues six refreshes every 1611 clocks.
+  `s16b-ram.v` implements the work RAM, object list and sprite line stores
+  in M20Ks. The two ports read together on the game clock edge and commit
+  writes on the intervening 100.694 MHz PLL edge. Each port forwards its own
+  writes. A simultaneous reader on the other port sees the previous byte.
+  The simulation compares this scheduling against JTFRAME for 65,536 cycles,
+  including writes to opposite byte lanes.
   The exporter includes the generated JT8051 control store as a binary text
   file named `jt8051.mem`. The game data comes from the user's own set.
 * `sprites.patch` splits the sprite line buffer into two opposite banks

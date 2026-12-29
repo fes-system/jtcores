@@ -5,6 +5,7 @@
 module jts16_video(
     input              rst,
     input              clk,
+    input              clk96,
     input              pxl2_cen,  // pixel clock enable (2x)
     input              pxl_cen,   // pixel clock enable
 
@@ -170,6 +171,7 @@ jts16_tilemap #(.MODEL(MODEL)) u_tilemap(
 );
 
 jts16_obj #(.MODEL(MODEL)) u_obj(
+    .clk96      ( clk96     ),
     .rst       ( rst            ),
     .clk       ( clk            ),
     .pxl_cen   ( pxl_cen        ),

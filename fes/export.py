@@ -108,7 +108,7 @@ def project(core, scratch, jtframe, out):
         ctrl = work / "jt8051.vh"
         assert ctrl.read_text().count('"jt8051.uc"') == 1
         ctrl.write_text(ctrl.read_text().replace('"jt8051.uc"', '"jt8051.mem"'))
-        paths += [ctrl, work / "jt8051.mem", work / "jt8051_param.vh", work / "fir_192k_4k.hex"]
+        paths += [FES / "s16b-ram.v", ctrl, work / "jt8051.mem", work / "jt8051_param.vh", work / "fir_192k_4k.hex"]
     if core == "cps15":
         paths.append(ROOT / "cores/cps15/hdl/mappers.inc")
     if core == "cps1":

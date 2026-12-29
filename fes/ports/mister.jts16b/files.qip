@@ -248,6 +248,7 @@ set_global_assignment -name VERILOG_FILE jts16b_mul.v
 set_global_assignment -name VERILOG_FILE jts16b_snd.v
 set_global_assignment -name VERILOG_FILE jts16b_timer.v
 set_global_assignment -name VERILOG_FILE ps2_intf_v.v
+set_global_assignment -name VERILOG_FILE s16b-ram.v
 set_global_assignment -name VERILOG_INCLUDE_FILE jt8051.vh
 set_global_assignment -name VERILOG_INCLUDE_FILE jt8051_param.vh
 set_global_assignment -name VERILOG_INCLUDE_FILE jtframe_common_ports.inc

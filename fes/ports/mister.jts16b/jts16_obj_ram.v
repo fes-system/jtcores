@@ -5,6 +5,7 @@
 module jts16_obj_ram(
     input              rst,
     input              clk,
+    input   clk96,
 
     // CPU interface
     input              obj_cs,
@@ -22,12 +23,9 @@ module jts16_obj_ram(
 
 wire [ 1:0] cpu_we = ~dswn & {2{obj_cs}};
 
-jtframe_dual_ram16 #(
-    .AW(10),
-    .SIMFILE("obj.bin")
-) u_ram(
-    .clk0   ( clk       ),
-    .clk1   ( clk       ),
+fes_s16b_ram #(.AW(10)) u_ram(
+    .clk96  ( clk96     ),
+    .clk    ( clk       ),
 
     // CPU writes
     .addr0  ( cpu_addr  ),
