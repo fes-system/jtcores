@@ -20,10 +20,10 @@ Provide the QSound data named by the MRA for games that require it.
 ## System 16B board status
 
 If the game stays black on DE25 Linux, turn **Board status** on in the
-core settings. The ten columns from left to right report activity since
-the last download. Green means a stage was observed, red means it was
-not. Turn the option off to see the game again. It starts off. Switching
-views sends no input and does not reset or pause the game.
+core settings. The top row shows ten startup events from left to right.
+Green means the event occurred. A red bar means the board has yet to see
+it. This view starts off. Switching views sends no input and does not
+reset or pause the game.
 
 | Columns | Signal |
 | --- | --- |
@@ -36,8 +36,26 @@ views sends no input and does not reset or pause the game.
 | 10 | A nonblack active pixel after display enable |
 
 An acknowledgement proves the request reached the memory controller.
-It does not verify the data at the pins. The indicators can light out of
-order. A game can leave an unused bank red.
+The events can occur out of order. An unused bank can stay red.
+
+The bottom row checks what came back from memory during this boot.
+The first six bars turn green only after both bytes were written and
+a matching read occurred. A mismatch keeps that bar red even if a later
+read matches. Red can also mean the CPU never read the word. The last
+four bars show access requests.
+
+| Columns | Signal |
+| --- | --- |
+| 1 to 4 | The first four program words on the main ROM bus matched the download |
+| 5 to 6 | The first and last work RAM words matched the CPU's writes |
+| 7 | Work RAM read |
+| 8 | Video RAM write |
+| 9 | Video RAM read |
+| 10 | Character RAM write |
+
+A new NVRAM transfer clears the work RAM comparisons. These samples check
+six locations. Use the [standalone test](diagnostic/README.md#system-16b-work-ram-test)
+to check every word of work RAM.
 
 ## Reproduce the projects
 
@@ -84,8 +102,11 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   byte writes, all four banks and a full refresh window.
 * System 16B uses a 50.347 MHz controller and a 25.174 MHz auxiliary clock
   from the same 50 MHz reference. The pixel enable divides the controller by
-  eight. The SDRAM uses two-word bursts and samples the pins at +2483 ps.
-  The registered data hand-off is four clocks after READ. `s16b.patch` keeps
+  eight. The SDRAM uses two-word bursts. The controller samples the pins
+  at +7862 ps, 19 VCO periods after the controller edge and 17.79 ns
+  after the chip launches each word. The SDRAM test exercises both the
+  nominal 9.93 ns return delay and a 14.93 ns delay. The registered
+  data hand-off is four clocks after READ. `s16b.patch` keeps
   the conservative write schedule and issues six refreshes every 1611 clocks.
   The lock monitor uses a 144 ns period. Its 348 VCO ticks share a factor
   of 29 with the reference period and 12 with the fast machine period.

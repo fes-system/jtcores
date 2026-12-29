@@ -12,6 +12,7 @@
 
 module jts16b_game_sdram(
     output [3:0] board_events,
+    output [9:0] memory_events,
     `include "jtframe_common_ports.inc"
     `include "jtframe_mem_ports.inc"
 );
@@ -146,7 +147,17 @@ jtframe_rsthold u_hold(
 `endif
 );
 /* verilator tracing_on */
+wire [3:0] board_access;
+fes_s16b_readback u_readback(
+    .clk(clk), .rst(rst_h),
+    .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout),
+    .ioctl_rom(ioctl_rom), .ioctl_wr(ioctl_wr), .ioctl_ram(ioctl_ram),
+    .addr(main_addr), .rom_data(main_data), .rom_read(main_cs && main_ok),
+    .work_din(xram_din), .work_dout(wram_dout), .work_we(wram_we),
+    .activity(board_access), .indicators(memory_events)
+);
 jts16_game u_game(
+    .board_access ( board_access ),
     .board_events ( board_events ),
     .rst        ( rst_h     ),
     .clk        ( clk       ),

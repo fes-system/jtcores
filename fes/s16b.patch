@@ -325,3 +325,96 @@
      .LHBL           ( LHBL           ),
      .LVBL           ( LVBL           ),
      .hs             ( hs             ),
+--- a/jts16_game.v
++++ b/jts16_game.v
+@@ -4,6 +4,7 @@
+ 
+ module jts16_game(
+     output reg [3:0] board_events,
++    output     [3:0] board_access,
+     `include "jtframe_game_ports.inc" // see $JTFRAME/hdl/inc/jtframe_game_ports.inc
+ );
+ 
+@@ -76,6 +77,9 @@
+         video_en && board_events[2], pal_cs && !main_rnw, ram_cs && !main_rnw, main_cs && main_ok
+     };
+ end
++
++assign board_access = {char_cs && !main_rnw, vram_cs && main_rnw,
++                       vram_cs && !main_rnw, ram_cs && main_rnw && !xram_cs};
+ 
+ // Cabinet inputs
+ wire [ 7:0] dipsw_a, dipsw_b;
+--- a/jts16b_game_sdram.v
++++ b/jts16b_game_sdram.v
+@@ -12,6 +12,7 @@
+ 
+ module jts16b_game_sdram(
+     output [3:0] board_events,
++    output [9:0] memory_events,
+     `include "jtframe_common_ports.inc"
+     `include "jtframe_mem_ports.inc"
+ );
+@@ -146,7 +147,17 @@
+ `endif
+ );
+ /* verilator tracing_on */
++wire [3:0] board_access;
++fes_s16b_readback u_readback(
++    .clk(clk), .rst(rst_h),
++    .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout),
++    .ioctl_rom(ioctl_rom), .ioctl_wr(ioctl_wr), .ioctl_ram(ioctl_ram),
++    .addr(main_addr), .rom_data(main_data), .rom_read(main_cs && main_ok),
++    .work_din(xram_din), .work_dout(wram_dout), .work_we(wram_we),
++    .activity(board_access), .indicators(memory_events)
++);
+ jts16_game u_game(
++    .board_access ( board_access ),
+     .board_events ( board_events ),
+     .rst        ( rst_h     ),
+     .clk        ( clk       ),
+--- a/jtframe_game_instance.v
++++ b/jtframe_game_instance.v
+@@ -53,6 +53,7 @@
+ `GAMETOP
+ u_game(
+     .board_events ( board_events ),
++    .memory_events ( memory_events ),
+     .rst         ( game_rst       ),
+     // The main clock is always the same one as the SDRAM
+     .clk         ( clk_rom        ),
+--- a/jtframe_emu.sv
++++ b/jtframe_emu.sv
+@@ -258,6 +258,7 @@
+ localparam COLORW=`JTFRAME_COLORW;
+ 
+ wire [3:0] board_events;
++wire [9:0] memory_events;
+ wire [COLORW-1:0] red, green, blue;
+ wire              LHBL, LVBL;
+ wire              hs, vs, sample;
+@@ -296,11 +297,13 @@
+ reg [3:0] programmed = 0;
+ reg released = 0, picture = 0;
+ reg [8:0] board_x = 0;
++reg [7:0] board_y = 0;
+ wire [9:0] milestones = {picture, board_events, released, programmed};
+ wire [3:0] column = board_x[8:5];
+-wire passed = column < 10 && milestones[column];
++wire [9:0] indicators = board_y[7] ? memory_events : milestones;
++wire passed = column < 10 && indicators[column];
+ wire panel = status[11] && LHBL && LVBL;
+-wire bar = |board_x[4:1];
++wire bar = |board_x[4:1] && board_y != 127 && board_y != 128;
+ 
+ always @(posedge clk_sys) begin
+     if (sys_rst || (ioctl_rom && ioctl_wr && ioctl_addr == 0))
+@@ -314,6 +317,8 @@
+         released <= 1;
+         if (board_events[3] && pxl_cen && LHBL && LVBL && |{red,green,blue}) picture <= 1;
+     end
++    if (!LVBL) board_y <= 0;
++    else if (LHBL && pxl_cen && board_x == 0) board_y <= board_y + 1'd1;
+     if (!LHBL) board_x <= 0;
+     else if (pxl_cen) board_x <= board_x + 1'd1;
+ end

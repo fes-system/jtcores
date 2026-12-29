@@ -40,3 +40,4 @@ verilator --binary --timing -j 4 -UVERILATOR --timescale 1ps/1ps \
     "$oss/boards/de25nano/mister_shell/sys/fes_sdram_capture.v" \
     "$project/jtframe_board_sdram.v" "$project"/jtframe_sdram64*.v "$sdram/sdram_tb.sv"
 timeout 90 obj-s16b/Vsdram_tb
+timeout 90 obj-s16b/Vsdram_tb +late
