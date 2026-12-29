@@ -29,9 +29,15 @@ module pll(input wire refclk, rst, output logic locked,
     end
     always @(posedge outclk_0) outclk_2 <= ~outclk_2;
     always @(posedge outclk_2) outclk_3 <= ~outclk_3;
+`ifdef S16B
+    // 348 VCO clocks, or 144 ns. Game clocks are rounded to whole ps.
+    initial outclk_4 = 0;
+    always #72000 outclk_4 = ~outclk_4;
+`else
     logic [3:0] divider = 0;
     always @(posedge outclk_0) divider <= divider + 1'd1;
     assign outclk_4 = divider[3];
+`endif
     bit ready, lost_lock;
     always @(posedge refclk) ready <= !rst;
     assign locked = ready && !lost_lock;

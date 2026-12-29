@@ -96,10 +96,10 @@ pll pll (
     .outclk_4(clk_lock)
 );
 
-// FES: lock can drop even when the PLL clocks stop. Assert both stages
-// asynchronously. Qualify release at 6 MHz first, then at 96 MHz. Both
-// transfers stay timed: the closest setup edges are 6.667 ns apart from
-// 50 to 6 MHz and a full 10.417 ns apart from 6 to 96 MHz.
+// FES: the lock can drop when the PLL clocks stop. Both stages
+// assert asynchronously. At a 2416.667 MHz VCO, C4=348 gives 144 ns
+// between lock samples. The nearest setup edges are 4 ns from the
+// 50 MHz reference and 12 VCO ticks (4.966 ns) to the fast game clock.
 (* async_reg = "true", altera_attribute = "-name SYNCHRONIZER_IDENTIFICATION FORCED_IF_ASYNCHRONOUS" *)
 reg [1:0] lock_stable = 0;
 always @(posedge clk_lock or negedge pll_locked) begin
