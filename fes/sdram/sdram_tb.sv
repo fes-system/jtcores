@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Real JTFRAME CPS bank mix, programmer and refresh controller, one DE25 chip.
+// JTFRAME bank mix, programmer and refresh controller on one DE25 chip.
 module sdram_tb #(parameter integer AW = 22);
     bit clk, rst = 1, prog_en, prog_we, prog_rd, lvbl;
     wire init, prog_ack, prog_dst, prog_dok, prog_rdy;
@@ -65,12 +65,43 @@ module sdram_tb #(parameter integer AW = 22);
         end
     end
 
+    // Include the top row, the extra CPS-2 column bit, and adjacent columns.
+    function automatic logic [AW-1:0] address(input int slot);
+        return (AW'(slot[2]) << (AW-1)) | (AW'(slot[1]) << (AW-2)) | (AW'(slot[0]) << 2);
+    endfunction
+
+`ifdef S16B
+    // Bank 2 serves the fixed character layer and both scrolling planes.
+    // Map eight distinct tile indices to the preloaded test rows.
+    bit tiles;
+    bit [2:0] fixed_tile, scroll1, scroll2;
+    wire [31:0] tile_data, scroll1_data, scroll2_data;
+    wire tile_ok, scroll1_ok, scroll2_ok, tile_rd;
+    wire [AW-1:0] tile_addr;
+    jtframe_rom_3slots #(
+        .SDRAMW(AW), .SLOT0_AW(19), .SLOT1_AW(19), .SLOT2_AW(19),
+        .SLOT0_DW(32), .SLOT1_DW(32), .SLOT2_DW(32)
+    ) graphics (
+        .clk, .rst(!tiles),
+        .slot0_addr({15'd0, fixed_tile, 1'b0}), .slot0_cs(tiles), .slot0_ok(tile_ok), .slot0_dout(tile_data),
+        .slot1_addr({15'd0, scroll1, 1'b0}), .slot1_cs(tiles), .slot1_ok(scroll1_ok), .slot1_dout(scroll1_data),
+        .slot2_addr({15'd0, scroll2, 1'b0}), .slot2_cs(tiles), .slot2_ok(scroll2_ok), .slot2_dout(scroll2_data),
+        .sdram_rd(tile_rd), .sdram_addr(tile_addr), .sdram_ack(ack[2]),
+        .data_read(dout), .data_dst(dst[2]), .data_rdy(rdy[2])
+    );
+    wire [AW-1:0] ba2 = tiles ? address(int'(tile_addr[3:1])) : addr[2];
+    wire [3:0] requests = {rd[3], tiles ? tile_rd : rd[2], rd[1:0]};
+`else
+    wire [AW-1:0] ba2 = addr[2];
+    wire [3:0] requests = rd;
+`endif
+
     jtframe_board_sdram #(.SDRAMW(AW)) dut (
         .rst, .clk, .clk_dq, .lvbl, .init,
         .prog_en, .prog_addr, .prog_data, .prog_dsn, .prog_ba, .prog_we, .prog_rd,
         .prog_dok, .prog_rdy, .prog_dst, .prog_ack,
-        .ba0_addr(addr[0]), .ba1_addr(addr[1]), .ba2_addr(addr[2]), .ba3_addr(addr[3]),
-        .ba_rd(rd), .ba_wr(wr), .ba0_din(din), .ba0_dsn(dsn),
+        .ba0_addr(addr[0]), .ba1_addr(addr[1]), .ba2_addr(ba2), .ba3_addr(addr[3]),
+        .ba_rd(requests), .ba_wr(wr), .ba0_din(din), .ba0_dsn(dsn),
         .ba1_din('0), .ba2_din('0), .ba3_din('0),
         .ba1_dsn('0), .ba2_dsn('0), .ba3_dsn('0),
         .ba_ack(ack), .ba_dst(dst), .ba_dok(dok), .ba_rdy(rdy), .dout,
@@ -85,11 +116,6 @@ module sdram_tb #(parameter integer AW = 22);
         .dq_in(dq), .dq_in_oe(dut.u_sdram.dq_oe), .fault('0),
         .dq_out(chip_data), .drive, .violations, .refreshes, .activates, .columns
     );
-
-    // Include the top row, the extra CPS-2 column bit, and adjacent columns.
-    function automatic logic [AW-1:0] address(input int slot);
-        return (AW'(slot[2]) << (AW-1)) | (AW'(slot[1]) << (AW-2)) | (AW'(slot[0]) << 2);
-    endfunction
 
     logic [15:0] expected [4][8][4];
     task automatic program_word(input int bank, slot, beat);
@@ -135,6 +161,67 @@ module sdram_tb #(parameter integer AW = 22);
         end
     endtask
 
+`ifdef S16B
+    function automatic logic [31:0] pattern(input logic [2:0] tile);
+        return {expected[2][tile][1], expected[2][tile][0]};
+    endfunction
+
+    // Keep CPU, sound and object traffic going throughout the raster test.
+    // No waiting client should lose two consecutive character intervals.
+    task automatic compete(input int bank, pause);
+        int started, slot, longest;
+        slot = 0;
+        longest = 0;
+        while (tiles) begin
+            repeat (pause) @(negedge clk);
+            started = cycles;
+            read_bank(bank, slot);
+            if (cycles-started > longest) longest = cycles-started;
+            slot = (slot+1)%8;
+        end
+        $display("S16B bank %0d longest read %0d clocks", bank, longest);
+        if (longest == 0 || longest > 128) $fatal(1, "bank %0d starved", bank);
+    endtask
+
+    // jts16_char loads its shifter every eight pixels without waiting for
+    // char_ok. Sweep the alignment against refresh, with competing reads.
+    task automatic check_tiles;
+        int misses, latency, worst, last1, last2;
+        bit starved;
+        starved = 0;
+        misses = 0;
+        worst = 0;
+        last1 = cycles;
+        last2 = cycles;
+        for (int i=0; i<2048; i++) begin
+            fixed_tile = i[2:0];
+            latency = 0;
+            repeat (64) begin
+                @(negedge clk);
+                if (!tile_ok) latency++;
+                if (scroll1_ok && cycles%32==0) begin
+                    if (scroll1_data !== pattern(scroll1)) $fatal(1, "wrong scroll 1 data");
+                    scroll1++;
+                    last1 = cycles;
+                end
+                if (scroll2_ok && cycles%32==16) begin
+                    if (scroll2_data !== pattern(scroll2)) $fatal(1, "wrong scroll 2 data");
+                    scroll2++;
+                    last2 = cycles;
+                end
+                if (cycles-last1 > 128 || cycles-last2 > 128) starved = 1;
+            end
+            if (latency > worst) worst = latency;
+            if (!tile_ok || tile_data !== pattern(fixed_tile)) misses++;
+        end
+        while (!(tile_ok && scroll1_ok && scroll2_ok)) @(negedge clk);
+        tiles = 0;
+        $display("S16B fixed layer: missed %0d/2048, worst wait %0d clocks", misses, worst);
+        if (misses != 0) $fatal(1, "late or incorrect tile data");
+        if (starved) $fatal(1, "scroll slot starved");
+    endtask
+`endif
+
     initial begin
         int start, before_refresh;
         repeat (8) @(negedge clk);
@@ -167,6 +254,18 @@ module sdram_tb #(parameter integer AW = 22);
             for (int i=0; i<4096; i++) read_bank(2, i%8);
             for (int i=0; i<4096; i++) read_bank(3, i%8);
         join
+`ifdef S16B
+        // Stagger the other clients, then run all three back to back.
+        for (int stress=0; stress<2; stress++) begin
+            tiles = 1;
+            fork
+                check_tiles();
+                compete(0, stress == 0 ? 6 : 0);
+                compete(1, stress == 0 ? 32 : 0);
+                compete(3, stress == 0 ? 8 : 0);
+            join
+        end
+`endif
         // Pause transfers for the rest of a refresh window then reread.
         while (cycles - start < WINDOW) @(negedge clk);
         if (refreshes-before_refresh < 8192) $fatal(1, "too few refreshes");

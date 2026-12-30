@@ -28,9 +28,8 @@ module jtframe_sdram64 #(
               BA3_AUTOPRECH=0,
 
               MISTER =1,     // shorts dqm to address bus 12/11 signals
-              RFSHCNT=6,     // FES: 6 refreshes every 1611 clocks (32 us) at 50.347 MHz
-              BAPRIO =1      // Bank requests are handled with higher priority to bank 0
-                             // and lower to to bank 3
+              RFSHCNT=1,     // FES: one refresh every 268 or 269 clocks (N/M = 6/1611)
+              BAPRIO =1      // FES: tiles first, rotate the other banks
 )(
     input               rst,
     input               clk,
@@ -542,6 +541,18 @@ jtframe_sdram64_bank #(
     .cmd        ( bx3_cmd    )
 );
 
+// FES: give graphics first choice for the 64-clock character deadline.
+// Rotate the remaining banks after an accepted column command so that
+// back-to-back work RAM reads cannot starve sound or sprite traffic.
+reg [3:0] rotate_mask;
+always @(posedge clk) begin
+    if( rst ) rotate_mask <= 0;
+    else if( ack[0] ) rotate_mask <= 4'b1010;
+    else if( ack[1] ) rotate_mask <= 4'b1000;
+    else if( ack[3] ) rotate_mask <= 0;
+end
+wire [3:0] pending = (|(br & rotate_mask)) ? (br & rotate_mask) : br;
+
 always @(*) begin
     rfsh_bg = ba_idle && prog_idle && (HF==1 ? rfsh_rq : (noreq | help) && rfsh_br);
     prog_bg = pre_br & !rfshing & !rfsh_bg;
@@ -549,13 +560,11 @@ always @(*) begin
         bg=0;
     end else begin
         if( BAPRIO ) begin
-            casez( br ) // Bank requests have priority (eases timing)
-                4'b???1: bg=4'b0001;
-                4'b??10: bg=4'b0010;
-                4'b?100: bg=4'b0100;
-                4'b1000: bg=4'b1000;
-                default: bg=0;
-            endcase
+            if (br[2]) bg=4'b0100;
+            else if (pending[0]) bg=4'b0001;
+            else if (pending[1]) bg=4'b0010;
+            else if (pending[3]) bg=4'b1000;
+            else bg=0;
         end else begin // Bank requests are randomized (tougher timing)
             case( {br, prio[1:0]} )
                 6'b0000_00: bg=4'b0000;

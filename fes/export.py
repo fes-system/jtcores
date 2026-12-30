@@ -44,11 +44,16 @@ def macros(lines, core):
     }
     if core == "s16b":
         expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="5", JTFRAME_MCLK="50347216",
-                        JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1")
+                        JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1",
+                        JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1611")
         expected["JTFRAME_SDRAM96"] = None
     for name, value in expected.items():
         if result.get(name) != value:
             raise ValueError(f"review DE25 adapter for {name}")
+    if core == "s16b":
+        # Spread six single refreshes over the same period. A batch of six
+        # can block a character fetch past the 64-clock shifter reload.
+        result["JTFRAME_RFSH_N"] = "11'd6"
     return "".join(f'set_global_assignment -name VERILOG_MACRO "{k}={v}"\n'
                    for k, v in sorted(result.items()))
 
