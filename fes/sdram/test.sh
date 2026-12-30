@@ -40,6 +40,8 @@ verilator --binary --timing -j 4 -UVERILATOR --timescale 1ps/1ps \
     "${refresh[@]}" -DJTFRAME_SHIFT=1 -DJTFRAME_180SHIFT=0 \
     "$oss/cores/fes-common/sim/sdram/fes_sdram_chip.v" \
     "$oss/boards/de25nano/mister_shell/sys/fes_sdram_capture.v" \
+    -I"$project" "$sdram/s16b_raster.sv" \
+    "$project"/{jts16_char,jtframe_dual_ram16,jtframe_dual_ram,jtframe_blank,jtframe_sh}.v \
     "$project"/{jtframe_rom_3slots,jtframe_ramslot_ctrl,jtframe_romrq,jtframe_romrq_bcache}.v \
     "$project/jtframe_board_sdram.v" "$project"/jtframe_sdram64*.v "$sdram/sdram_tb.sv"
 timeout 90 obj-s16b/Vsdram_tb

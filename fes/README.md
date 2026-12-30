@@ -112,7 +112,9 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   Bank 2 serves the tile layers first. The CPU, sound and sprite banks
   take turns on the remaining cycles. A pending read keeps its request
   while another transfer finishes. The SDRAM test checks the tile data
-  at each deadline under both staggered and continuous traffic.
+  at each deadline under both staggered and continuous traffic. It then
+  writes a synthetic tile map through the CPU port and compares each pixel
+  from the exported timer and character layer across a 320 × 224 frame.
   The lock monitor uses a 144 ns period. Its 348 VCO ticks share a factor
   of 29 with the reference period and 12 with the fast machine period.
   `s16b-ram.v` implements the work RAM, object list and sprite line stores

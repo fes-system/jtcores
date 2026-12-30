@@ -73,23 +73,30 @@ module sdram_tb #(parameter integer AW = 22);
 `ifdef S16B
     // Bank 2 serves the fixed character layer and both scrolling planes.
     // Map eight distinct tile indices to the preloaded test rows.
-    bit tiles;
+    bit tiles, render;
     bit [2:0] fixed_tile, scroll1, scroll2;
     wire [31:0] tile_data, scroll1_data, scroll2_data;
     wire tile_ok, scroll1_ok, scroll2_ok, tile_rd;
     wire [AW-1:0] tile_addr;
+    wire [11:0] char_addr;
+    wire [2:0] expected_slot;
+    wire gfx_cs, frame_done;
+    wire enabled = tiles && (!render || gfx_cs);
+    wire [18:0] fixed_addr = render ? {6'd0, char_addr, 1'b0} : {15'd0, fixed_tile, 1'b0};
     jtframe_rom_3slots #(
         .SDRAMW(AW), .SLOT0_AW(19), .SLOT1_AW(19), .SLOT2_AW(19),
         .SLOT0_DW(32), .SLOT1_DW(32), .SLOT2_DW(32)
     ) graphics (
         .clk, .rst(!tiles),
-        .slot0_addr({15'd0, fixed_tile, 1'b0}), .slot0_cs(tiles), .slot0_ok(tile_ok), .slot0_dout(tile_data),
-        .slot1_addr({15'd0, scroll1, 1'b0}), .slot1_cs(tiles), .slot1_ok(scroll1_ok), .slot1_dout(scroll1_data),
-        .slot2_addr({15'd0, scroll2, 1'b0}), .slot2_cs(tiles), .slot2_ok(scroll2_ok), .slot2_dout(scroll2_data),
+        .slot0_addr(fixed_addr), .slot0_cs(enabled), .slot0_ok(tile_ok), .slot0_dout(tile_data),
+        .slot1_addr({15'd0, scroll1, 1'b0}), .slot1_cs(enabled), .slot1_ok(scroll1_ok), .slot1_dout(scroll1_data),
+        .slot2_addr({15'd0, scroll2, 1'b0}), .slot2_cs(enabled), .slot2_ok(scroll2_ok), .slot2_dout(scroll2_data),
         .sdram_rd(tile_rd), .sdram_addr(tile_addr), .sdram_ack(ack[2]),
         .data_read(dout), .data_dst(dst[2]), .data_rdy(rdy[2])
     );
-    wire [AW-1:0] ba2 = tiles ? address(int'(tile_addr[3:1])) : addr[2];
+    // The full raster uses both the glyph number and the line within it.
+    wire [2:0] bank_slot = tile_addr[3:1] ^ tile_addr[6:4];
+    wire [AW-1:0] ba2 = tiles ? address(int'(bank_slot)) : addr[2];
     wire [3:0] requests = {rd[3], tiles ? tile_rd : rd[2], rd[1:0]};
 `else
     wire [AW-1:0] ba2 = addr[2];
@@ -122,6 +129,10 @@ module sdram_tb #(parameter integer AW = 22);
         prog_addr = address(slot) + AW'(beat);
         prog_ba = bank[1:0];
         expected[bank][slot][beat] = {4'hd, bank[1:0], slot[2:0], beat[1:0], 5'h1f} ^ 16'(beat*17);
+`ifdef S16B
+        // Exercise all three colour planes on the character shifter.
+        if (bank == 2) expected[bank][slot][beat] = 16'(32'h2d47 + slot*32'h5bcd + beat*32'h8e13);
+`endif
         // MiSTer downloads bytes with replicated data and opposite masks.
         for (int lane=0; lane<2; lane++) begin
             prog_dsn = lane == 0 ? 2'b10 : 2'b01;
@@ -166,6 +177,12 @@ module sdram_tb #(parameter integer AW = 22);
         return {expected[2][tile][1], expected[2][tile][0]};
     endfunction
 
+    s16b_raster display (
+        .clk, .rst, .run(tiles && render), .lvbl, .gfx_cs,
+        .char_addr, .char_data(tile_data), .char_ok(tile_ok),
+        .expected_slot, .expected_word(pattern(expected_slot)), .done(frame_done)
+    );
+
     // Keep CPU, sound and object traffic going throughout the raster test.
     // No waiting client should lose two consecutive character intervals.
     task automatic compete(input int bank, pause);
@@ -181,6 +198,19 @@ module sdram_tb #(parameter integer AW = 22);
         end
         $display("S16B bank %0d longest read %0d clocks", bank, longest);
         if (longest == 0 || longest > 128) $fatal(1, "bank %0d starved", bank);
+    endtask
+
+    wire take1 = enabled && scroll1_ok && cycles%32==0;
+    wire take2 = enabled && scroll2_ok && cycles%32==16;
+    task automatic advance_scroll;
+        if (take1) begin
+            if (scroll1_data !== pattern(scroll1)) $fatal(1, "wrong scroll 1 data");
+            scroll1++;
+        end
+        if (take2) begin
+            if (scroll2_data !== pattern(scroll2)) $fatal(1, "wrong scroll 2 data");
+            scroll2++;
+        end
     endtask
 
     // jts16_char loads its shifter every eight pixels without waiting for
@@ -199,26 +229,28 @@ module sdram_tb #(parameter integer AW = 22);
             repeat (64) begin
                 @(negedge clk);
                 if (!tile_ok) latency++;
-                if (scroll1_ok && cycles%32==0) begin
-                    if (scroll1_data !== pattern(scroll1)) $fatal(1, "wrong scroll 1 data");
-                    scroll1++;
-                    last1 = cycles;
-                end
-                if (scroll2_ok && cycles%32==16) begin
-                    if (scroll2_data !== pattern(scroll2)) $fatal(1, "wrong scroll 2 data");
-                    scroll2++;
-                    last2 = cycles;
-                end
+                if (take1) last1 = cycles;
+                if (take2) last2 = cycles;
+                advance_scroll();
                 if (cycles-last1 > 128 || cycles-last2 > 128) starved = 1;
             end
             if (latency > worst) worst = latency;
             if (!tile_ok || tile_data !== pattern(fixed_tile)) misses++;
         end
-        while (!(tile_ok && scroll1_ok && scroll2_ok)) @(negedge clk);
-        tiles = 0;
         $display("S16B fixed layer: missed %0d/2048, worst wait %0d clocks", misses, worst);
         if (misses != 0) $fatal(1, "late or incorrect tile data");
         if (starved) $fatal(1, "scroll slot starved");
+    endtask
+
+    task automatic check_graphics;
+        if (render) begin
+            while (!frame_done) begin
+                @(negedge clk);
+                advance_scroll();
+            end
+        end else check_tiles();
+        while (!(tile_ok && scroll1_ok && scroll2_ok)) @(negedge clk);
+        tiles = 0;
     endtask
 `endif
 
@@ -255,14 +287,15 @@ module sdram_tb #(parameter integer AW = 22);
             for (int i=0; i<4096; i++) read_bank(3, i%8);
         join
 `ifdef S16B
-        // Stagger the other clients, then run all three back to back.
-        for (int stress=0; stress<2; stress++) begin
+        // For each test, stagger the other clients and then saturate them.
+        for (int test=0; test<4; test++) begin
+            render = test[1];
             tiles = 1;
             fork
-                check_tiles();
-                compete(0, stress == 0 ? 6 : 0);
-                compete(1, stress == 0 ? 32 : 0);
-                compete(3, stress == 0 ? 8 : 0);
+                check_graphics();
+                compete(0, test[0] ? 0 : 6);
+                compete(1, test[0] ? 0 : 32);
+                compete(3, test[0] ? 0 : 8);
             join
         end
 `endif
