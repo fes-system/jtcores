@@ -12,13 +12,6 @@ qualifier = "jtframe_reset holds the board in reset through the shift counter af
 
 [[basis]]
 rule = "LNT-30010"
-name = "s16b-sdram-other-reset"
-count = 1
-match = { 0 = '<emu>u_frame\|u_board\|u_sdram\|u_sdram\|other_rst', 1 = '--', 2 = '<emu>u_frame\|u_board\|u_sdram\|u_sdram\|u_bank2\|br\|SCLR', 3 = '<emu>u_frame\|u_board\|u_sdram\|u_sdram\|all_act\|ENA', 4 = '0', 5 = '84', 6 = '1' }
-qualifier = "jtframe_sdram64 registers other_rst on the falling edge of clk while programming, initializing or in reset. On the rising edge of that same clock it clears the bank request br and holds all_act. All 84 clears are synchronous and there is one enable. No asynchronous reset uses this net."
-
-[[basis]]
-rule = "LNT-30010"
 name = "s16b-game-reset"
 count = 1
 match = { 0 = '<emu>u_game\|u_hold\|rst_h' }

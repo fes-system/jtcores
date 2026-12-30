@@ -221,6 +221,8 @@ end
 // registered versions of the wide terms that the bank commands depend on
 always @(posedge clk) begin
     if( other_rst ) begin
+        // FES: clear the shared ACT history with each bank's last_act.
+        all_act <= 0;
         all_dqm <= 0;
         ba_idle <= 1;
     end else begin

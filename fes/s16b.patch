@@ -69,7 +69,16 @@
  )(
      input               rst,
      input               clk,
-@@ -542,6 +541,18 @@
+@@ -222,6 +221,8 @@
+ // registered versions of the wide terms that the bank commands depend on
+ always @(posedge clk) begin
+     if( other_rst ) begin
++        // FES: clear the shared ACT history with each bank's last_act.
++        all_act <= 0;
+         all_dqm <= 0;
+         ba_idle <= 1;
+     end else begin
+@@ -542,6 +543,18 @@
      .cmd        ( bx3_cmd    )
  );
 
@@ -88,7 +97,7 @@
  always @(*) begin
      rfsh_bg = ba_idle && prog_idle && (HF==1 ? rfsh_rq : (noreq | help) && rfsh_br);
      prog_bg = pre_br & !rfshing & !rfsh_bg;
-@@ -549,13 +560,11 @@
+@@ -549,13 +562,11 @@
          bg=0;
      end else begin
          if( BAPRIO ) begin
