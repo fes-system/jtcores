@@ -44,17 +44,78 @@
             DTICKS  = BURSTLEN==64 ? 4 : (BURSTLEN==32?2:1),
             BUSY    = DST+(DTICKS-1),
             RDY     = DST + (BALEN==16 ? 0 : (BALEN==32? 1 : 3)),
+@@ -187,8 +187,9 @@
+             end else begin
+                 br <= 0;
+                 if( ( ((st[IDLE] || next_st[IDLE])&&!help) || next_st[PRE_ACT] || next_st[PRE_RD]) && rd_wr ) begin
++                    // FES: keep the request pending while DQ drains.
++                    // do_read still gates READ on bus availability.
+                     br <= 1;
+-                    if( next_st[PRE_RD] & (all_dbusy | (all_dbusy64&wr)) ) br <= 0; // Do not try to request
+                 end
+             end
+         end
 --- a/jtframe_sdram64.v
 +++ b/jtframe_sdram64.v
-@@ -28,7 +28,7 @@
+@@ -28,9 +28,8 @@
                BA3_AUTOPRECH=0,
- 
+
                MISTER =1,     // shorts dqm to address bus 12/11 signals
 -              RFSHCNT=3,     // FES: 3 refreshes per 1536 clocks (16 us) at 96 MHz
-+              RFSHCNT=6,     // FES: 6 refreshes every 1611 clocks (32 us) at 50.347 MHz
-               BAPRIO =1      // Bank requests are handled with higher priority to bank 0
-                              // and lower to to bank 3
+-              BAPRIO =1      // Bank requests are handled with higher priority to bank 0
+-                             // and lower to to bank 3
++              RFSHCNT=1,     // FES: one refresh every 268 or 269 clocks (N/M = 6/1611)
++              BAPRIO =1      // FES: tiles first, rotate the other banks
  )(
+     input               rst,
+     input               clk,
+@@ -222,6 +221,8 @@
+ // registered versions of the wide terms that the bank commands depend on
+ always @(posedge clk) begin
+     if( other_rst ) begin
++        // FES: clear the shared ACT history with each bank's last_act.
++        all_act <= 0;
+         all_dqm <= 0;
+         ba_idle <= 1;
+     end else begin
+@@ -542,6 +543,18 @@
+     .cmd        ( bx3_cmd    )
+ );
+
++// FES: give graphics first choice for the 64-clock character deadline.
++// Rotate the remaining banks after an accepted column command so that
++// back-to-back work RAM reads cannot starve sound or sprite traffic.
++reg [3:0] rotate_mask;
++always @(posedge clk) begin
++    if( rst ) rotate_mask <= 0;
++    else if( ack[0] ) rotate_mask <= 4'b1010;
++    else if( ack[1] ) rotate_mask <= 4'b1000;
++    else if( ack[3] ) rotate_mask <= 0;
++end
++wire [3:0] pending = (|(br & rotate_mask)) ? (br & rotate_mask) : br;
++
+ always @(*) begin
+     rfsh_bg = ba_idle && prog_idle && (HF==1 ? rfsh_rq : (noreq | help) && rfsh_br);
+     prog_bg = pre_br & !rfshing & !rfsh_bg;
+@@ -549,13 +562,11 @@
+         bg=0;
+     end else begin
+         if( BAPRIO ) begin
+-            casez( br ) // Bank requests have priority (eases timing)
+-                4'b???1: bg=4'b0001;
+-                4'b??10: bg=4'b0010;
+-                4'b?100: bg=4'b0100;
+-                4'b1000: bg=4'b1000;
+-                default: bg=0;
+-            endcase
++            if (br[2]) bg=4'b0100;
++            else if (pending[0]) bg=4'b0001;
++            else if (pending[1]) bg=4'b0010;
++            else if (pending[3]) bg=4'b1000;
++            else bg=0;
+         end else begin // Bank requests are randomized (tougher timing)
+             case( {br, prio[1:0]} )
+                 6'b0000_00: bg=4'b0000;
 --- a/jts16b_game_sdram.v
 +++ b/jts16b_game_sdram.v
 @@ -645,15 +645,6 @@

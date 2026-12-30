@@ -187,8 +187,9 @@ generate
             end else begin
                 br <= 0;
                 if( ( ((st[IDLE] || next_st[IDLE])&&!help) || next_st[PRE_ACT] || next_st[PRE_RD]) && rd_wr ) begin
+                    // FES: keep the request pending while DQ drains.
+                    // do_read still gates READ on bus availability.
                     br <= 1;
-                    if( next_st[PRE_RD] & (all_dbusy | (all_dbusy64&wr)) ) br <= 0; // Do not try to request
                 end
             end
         end

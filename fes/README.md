@@ -106,8 +106,15 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   at +7862 ps, 19 VCO periods after the controller edge and 17.79 ns
   after the chip launches each word. The SDRAM test exercises both the
   nominal 9.93 ns return delay and a 14.93 ns delay. The registered
-  data hand-off is four clocks after READ. `s16b.patch` keeps
-  the conservative write schedule and issues six refreshes every 1611 clocks.
+  data hand-off is four clocks after READ. The controller spaces six
+  refreshes over 1611 clocks, one every 268 or 269 clocks. A single batch
+  can delay the next row of eight text pixels past its 64-clock deadline.
+  Bank 2 serves the tile layers first. The CPU, sound and sprite banks
+  take turns on the remaining cycles. A pending read keeps its request
+  while another transfer finishes. The SDRAM test checks the tile data
+  at each deadline under both staggered and continuous traffic. It then
+  writes a synthetic tile map through the CPU port and compares each pixel
+  from the exported timer and character layer across a 320 × 224 frame.
   The lock monitor uses a 144 ns period. Its 348 VCO ticks share a factor
   of 29 with the reference period and 12 with the fast machine period.
   `s16b-ram.v` implements the work RAM, object list and sprite line stores
