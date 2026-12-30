@@ -53,6 +53,18 @@ def macros(lines, core):
                    for k, v in sorted(result.items()))
 
 
+def stabilise_jt8051_header(path):
+    # JTFRAME's ucparam.vh template uses the wall clock. Keep the date of the
+    # first DE25 export (6393dde) so the same inputs always give the same file.
+    lines = path.read_bytes().split(b"\n", 3)
+    if (len(lines) != 4 or not lines[0].startswith(b"/* SPDX-FileCopyrightText: ")
+            or not lines[1].startswith(b" * SPDX-License-Identifier: ")
+            or not re.fullmatch(rb" \* Date: \d{2}-\d{2}-\d{4} \*/", lines[2])):
+        raise ValueError("unexpected JT8051 parameter header")
+    lines[2] = b" * Date: 29-12-2026 */"
+    path.write_bytes(b"\n".join(lines))
+
+
 def project(core, scratch, jtframe, out):
     work = scratch / core
     work.mkdir()
@@ -108,7 +120,9 @@ def project(core, scratch, jtframe, out):
         ctrl = work / "jt8051.vh"
         assert ctrl.read_text().count('"jt8051.uc"') == 1
         ctrl.write_text(ctrl.read_text().replace('"jt8051.uc"', '"jt8051.mem"'))
-        paths += [FES / "s16b-ram.v", FES / "s16b-readback.v", ctrl, work / "jt8051.mem", work / "jt8051_param.vh", work / "fir_192k_4k.hex"]
+        params = work / "jt8051_param.vh"
+        stabilise_jt8051_header(params)
+        paths += [FES / "s16b-ram.v", FES / "s16b-readback.v", ctrl, work / "jt8051.mem", params, work / "fir_192k_4k.hex"]
     if core == "cps15":
         paths.append(ROOT / "cores/cps15/hdl/mappers.inc")
     if core == "cps1":
