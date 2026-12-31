@@ -42,7 +42,9 @@ qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bi
 
 [[basis]]
 rule = "LNT-30010"
+# Fitter replication changes load totals. Check the driver and all three
+# example consumers reported by both placements.
 name = "s16-cpu-reset"
 count = 1
-match = { 0 = '<emu>u_game\|u_game\|u_main\|cpu_rst', 4 = '50', 5 = '116', 6 = '11' }
+match = { 0 = '<emu>u_game\|u_game\|u_main\|cpu_rst', 1 = '<emu>u_game\|u_game\|u_main\|u_8255\|latch_c\[2\]\|CLRN', 2 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|busControl\|isRmcReg\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_8255\|ldin\[7\]\|ENA' }
 qualifier = "jts16_main registers board reset or the enabled MCU reset request on the game clock. The same clock drives the FX68K and JT8255. This net resets the CPU bus state and the 8255 output latches and holds its input latch while reset is asserted. All paths remain timed."
