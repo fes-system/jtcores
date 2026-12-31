@@ -2,7 +2,7 @@
 // Drive real shell file bursts and user I/O through emu, without game media.
 `timescale 1ps/1ps
 module transfer_tb;
-`ifdef S16B
+`ifdef JTFRAME_PLL6293
     localparam int WIDTH = 320, HEADER = 32;
 `else
     localparam int WIDTH = 384, HEADER = 64;
@@ -123,7 +123,7 @@ module transfer_tb;
         finish_file();
         if (dut.u_frame.game_vol != 'h72 || dut.u_frame.hps_dipsw[15:0] != 'ha55a)
             $fatal(1, "mod or DIP setting");
-`ifndef S16B
+`ifndef JTFRAME_PLL6293
         // The Linux driver restores the serial EEPROM last, then reads it
         // through FIO_FILE_TX in the opposite direction when saving.
         start_file(2);
@@ -136,7 +136,7 @@ module transfer_tb;
         if (dut.game_rst) $fatal(1, "game held in reset");
         $display("PASS two pads, %0d bytes, %0d SDRAM writes, %0d refreshes, mod, DIP, reset",
                  received,writes,refreshes);
-`ifndef S16B
+`ifndef JTFRAME_PLL6293
         fio('h55, 2);
         fio('h53, 'haa);
         gp[18] = 1;
@@ -149,7 +149,7 @@ module transfer_tb;
         $display("PASS 128-byte EEPROM restore and upload");
 `endif
         raster();
-`ifdef S16B
+`ifdef JTFRAME_PLL6293
         // The short file only touches bank zero. A valid raster and
         // release from reset do not imply that later banks were written.
         if (dut.programmed != 4'b0001 || !dut.released || dut.panel)
@@ -172,7 +172,7 @@ module transfer_tb;
         if (dut.status[11] || dut.game_rst ||
             {dut.u_frame.game_r,dut.u_frame.game_g,dut.u_frame.game_b} != {dut.red,dut.green,dut.blue})
             $fatal(1, "board status changed the game or did not close");
-        $display("PASS System 16B board status on and off");
+        $display("PASS System 16 board status on and off");
 `endif
         $finish;
     end

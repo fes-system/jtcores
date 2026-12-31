@@ -1,4 +1,4 @@
-# Capcom CPS and Sega System 16B on the FES DE25
+# Capcom CPS and Sega System 16A and 16B on the FES DE25
 
 These experimental projects use JTFRAME's MiSTer target, the upstream game
 RTL and its memory and sound generators. No project includes game media.
@@ -11,13 +11,14 @@ core and reads the controller labels and settings from the MRA.
 | JTCPS1 | `mister.jtcps1` | FM and ADPCM |
 | JTCPS15 | `mister.jtcps15` | QSound |
 | JTCPS2 | `mister.jtcps2` | QSound |
+| JTS16 | `mister.jts16` | YM2151 and 7751 PCM |
 | JTS16B | `mister.jts16b` | YM2151 and uPD7759 |
 
 CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
 Provide the QSound data named by the MRA for games that require it.
 
-## System 16B board status
+## System 16A and 16B board status
 
 If the game stays black on DE25 Linux, turn **Board status** on in the
 core settings. The top row shows ten startup events from left to right.
@@ -70,7 +71,7 @@ bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh all four exports. Review any obsolete file reported
+Omit `--check` to refresh all five exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
@@ -84,7 +85,7 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   `hps_io`. Status bit 0 holds the game in reset during file transfers.
   The downloader remains active. A byte in transit and an outstanding
   SDRAM write both stall the next host word, including during refresh.
-  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16B) image with the original sync
+  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16A and 16B) image with the original sync
   timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports
   signed stereo audio. The alternate DDR address loader and DB15 are unused.
 * `sdram/de25.patch` gives the board independent byte masks, CAS 3,
@@ -100,7 +101,7 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
-* System 16B uses a 50.347 MHz controller and a 25.174 MHz auxiliary clock
+* System 16A and 16B use a 50.347 MHz controller and a 25.174 MHz auxiliary clock
   from the same 50 MHz reference. The pixel enable divides the controller by
   eight. The SDRAM uses two-word bursts. The controller samples the pins
   at +7862 ps, 19 VCO periods after the controller edge and 17.79 ns
