@@ -109,6 +109,9 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   capture follows the rising controller edge by 20 VCO cycles (8333 ps).
   Refresh is distributed over each 1536 clocks, one command every 256
   cycles. The loader uses the bank offsets in the 32-byte MRA header.
+  The PCM and palette memories use the two-phase M20K schedule below at
+  96 MHz. The RAM bench compares both ports with JTFRAME over 131,072
+  cycles, including 65,536 same-address pairs and masked palette writes.
 * System 16A and 16B use a 50.347 MHz controller and a 25.174 MHz auxiliary clock
   from the same 50 MHz reference. The pixel enable divides the controller by
   eight. The SDRAM uses two-word bursts. The controller samples the pins

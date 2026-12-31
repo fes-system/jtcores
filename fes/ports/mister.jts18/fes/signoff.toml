@@ -17,3 +17,10 @@ count = 1
 match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
 qualifier = "jtframe_rsthold registers the game reset and hold request together. The Z80 and wait counter reset from this signal and the tile fetch state uses it as an enable."
 
+
+[[basis]]
+rule = "LNT-30010"
+name = "s18-object-start"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_video16\|u_tilemap\|u_timer\|Hinit', 1 = '--', 4 = '0' }
+qualifier = "jts16_vtimer registers the start of the line at horizontal count 128. It clears the sprite drawing flag and enables sprite buffer writes. No asynchronous reset uses it."
