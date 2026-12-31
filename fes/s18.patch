@@ -54,3 +54,44 @@
 +    .clk96      ( clk96     ),
      .rst       ( rst            ),
      .clk       ( clk            ),
+--- a/jts18_game_sdram.v
++++ b/jts18_game_sdram.v
+@@ -643,11 +643,6 @@
+ // Dual port BRAM for pcm and pcm1
+-jtframe_dual_ram #(
+-    .AW(16),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0)
+-) u_bram_pcm(
++fes_s16b_ram #(.AW(16),.DW(8),.LANES(1)) u_bram_pcm(
+     // Port 0 - pcm
+-    .clk0   ( clk ),
++    .clk    ( clk ),
++    .clk96  ( clk96 ),
+     .addr0  ( pcm_addr ),
+@@ -657,3 +652,2 @@
+     // Port 1 - pcm1
+-    .clk1   ( clk ),
+     .data1  ( pcm1_din ),
+@@ -664,12 +658,6 @@
+ // Dual port BRAM for pal and main
+-jtframe_dual_ram16 #(
+-    .AW(12-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0)
+-) u_bram_pal(
++fes_s16b_ram #(.AW(11)) u_bram_pal(
+     // Port 0 - pal
+-    .clk0   ( clk ),
++    .clk    ( clk ),
++    .clk96  ( clk96 ),
+     .addr0  ( pal_addr ),
+@@ -679,3 +667,2 @@
+     // Port 1 - main
+-    .clk1   ( clk ),
+     .data1  ( main_dout ),

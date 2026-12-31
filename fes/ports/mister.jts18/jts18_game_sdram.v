@@ -641,43 +641,30 @@ assign ba3_dsn  = 3;
 
 
 // Dual port BRAM for pcm and pcm1
-jtframe_dual_ram #(
-    .AW(16),
-    .LATCH0_IN(0),
-    .LATCH0_OUT(0),
-    .LATCH1_IN(0),
-    .LATCH1_OUT(0)
-) u_bram_pcm(
+fes_s16b_ram #(.AW(16),.DW(8),.LANES(1)) u_bram_pcm(
     // Port 0 - pcm
-    .clk0   ( clk ),
+    .clk    ( clk ),
+    .clk96  ( clk96 ),
     .addr0  ( pcm_addr ),
     .data0  ( 8'h0 ),
     .we0    ( 1'd0 ),
     .q0     ( pcm_dout ),
     // Port 1 - pcm1
-    .clk1   ( clk ),
     .data1  ( pcm1_din ),
     .addr1  ( pcm1_addr[15:0] ),
     .we1    ( pcm1_we  ),
     .q1     ( pcm1_dout )
 );
 // Dual port BRAM for pal and main
-jtframe_dual_ram16 #(
-    .AW(12-1),
-    .LATCH0_IN(0),
-    .LATCH0_OUT(0),
-    .LATCH1_IN(0),
-    .LATCH1_OUT(0),
-    .ENDIAN(0)
-) u_bram_pal(
+fes_s16b_ram #(.AW(11)) u_bram_pal(
     // Port 0 - pal
-    .clk0   ( clk ),
+    .clk    ( clk ),
+    .clk96  ( clk96 ),
     .addr0  ( pal_addr ),
     .data0  ( 16'h0 ),
     .we0    ( 2'd0 ),
     .q0     ( pal_dout ),
     // Port 1 - main
-    .clk1   ( clk ),
     .data1  ( main_dout ),
     .addr1  ( main_addr[11:1] ),
     .we1    ( pal_we  ),

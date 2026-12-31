@@ -78,7 +78,16 @@ def stabilise_jt8051_header(path):
 def project(core, scratch, jtframe, out):
     work = scratch / core
     work.mkdir()
-    run(jtframe, "msg", core, cwd=work)
+    if core == "s18":
+        # The pause screen embeds the version and date. Name the upstream
+        # source, never the commit containing the generated screen itself.
+        if run("git", "rev-parse", "HEAD:cores/s18").strip() != "00f95038680013367b57f869da8b08b29d61d9d4":
+            raise ValueError("update the System 18 pause screen revision with the new upstream tree")
+        env = dict(os.environ, JTFRAME_SOURCE_COMMIT="398f033a85659076a3a584b9377943dcc49328a3",
+                   SOURCE_DATE_EPOCH="1798384251")
+        subprocess.run([jtframe, "msg", core], cwd=work, env=env, check=True)
+    else:
+        run(jtframe, "msg", core, cwd=work)
     run(jtframe, "mem", core, "-t", "mister", "--local", "--nodbg", cwd=work)
     run(jtframe, "files", "plain", core, "-t", "mister", "--local", cwd=work)
     defines = run(jtframe, "cfgstr", core, "-t", "mister", "--nodbg", "-o", "quartus", cwd=work)
