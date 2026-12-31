@@ -172,7 +172,7 @@ module transfer_tb;
         if (dut.status[11] || dut.game_rst ||
             {dut.u_frame.game_r,dut.u_frame.game_g,dut.u_frame.game_b} != {dut.red,dut.green,dut.blue})
             $fatal(1, "board status changed the game or did not close");
-        $display("PASS System 16B board status on and off");
+        $display("PASS System 16 board status on and off");
 `endif
         $finish;
     end
