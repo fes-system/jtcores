@@ -55,3 +55,11 @@ count = 1
 minimum = 0
 match = { 0 = '<emu>u_game\|u_game\|u_video\|u_vdp\|u_vdp\|passive_quarter\[0\]' }
 qualifier = "The YM7101 advances passive_quarter on MCLK when the dwell counter completes. Its low bit selects alternate phases across the VDP. The endpoints are physically distributed and all paths remain timed."
+
+[[basis]]
+rule = "TMC-20602"
+name = "s18-vdp-half-phase-endpoints"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_vdp\|u_vdp\|passive_quarter\[1\]~DUPLICATE' }
+qualifier = "Quartus replicated the high bit of the same two-bit MCLK phase counter in the YM7101. This bit and bit zero together select the half-cycle enables. The placement advisory measures the spread of endpoints served by this replica. All paths remain timed."
