@@ -11,7 +11,7 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-CORES = ("cps1", "cps15", "cps2", "s16b")
+CORES = ("cps1", "cps15", "cps2", "s16", "s16b")
 MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255")
 # The shell owns the framebuffer, presentation and capture. The kit sends
 # byte-wide downloads to hps_io instead of notifying a DDR staging address.
@@ -42,7 +42,7 @@ def macros(lines, core):
         "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
         "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64",
     }
-    if core == "s16b":
+    if core in ("s16", "s16b"):
         expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="5", JTFRAME_MCLK="50347216",
                         JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1",
                         JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1611")
@@ -50,7 +50,7 @@ def macros(lines, core):
     for name, value in expected.items():
         if result.get(name) != value:
             raise ValueError(f"review DE25 adapter for {name}")
-    if core == "s16b":
+    if core in ("s16", "s16b"):
         # Spread six single refreshes over the same period. A batch of six
         # can block a character fetch past the 64-clock shifter reload.
         result["JTFRAME_RFSH_N"] = "11'd6"
@@ -82,18 +82,18 @@ def project(core, scratch, jtframe, out):
     shutil.copyfile(ROOT / "LICENSE", out / "LICENSE")
     shutil.copytree(FES / "sdram/rtl", out / "rtl")
     (out / "fes").mkdir()
-    memory = "s16b-sdram.toml" if core == "s16b" else "sdram/sdram.toml"
+    memory = "s16b-sdram.toml" if core in ("s16", "s16b") else "sdram/sdram.toml"
     shutil.copyfile(FES / memory, out / "fes/sdram.toml")
     shutil.copyfile(FES / f"{core}-signoff.toml", out / "fes/signoff.toml")
     shutil.copyfile(FES / f"{core}.toml", out / "fes/port.toml")
-    if core == "s16b":
+    if core in ("s16", "s16b"):
         shutil.copyfile(FES / "s16b-pll.v", out / "rtl/pll/pll_0002.v")
     paths = []
     for line in (work / "files").read_text().splitlines():
         src = ROOT / line
         if src.suffix in (".sdc", ".qip"):
             # Use only the shell timing constraints. Keep all game paths single-cycle.
-            if core == "s16b" and line in (
+            if core in ("s16", "s16b") and line in (
                     "cores/s16/syn/timing.sdc", "cores/s16b/syn/timing.sdc",
                     "modules/jt8051/syn/timing.sdc", "modules/jtframe/target/mister/syn/pll6293.qip",
                     "modules/jtframe/target/mister/syn/sdram_clk48.sdc"):
@@ -117,7 +117,7 @@ def project(core, scratch, jtframe, out):
               JT / "hdl/video/logomap.hex", ROOT / "cores/cps1/hdl/turbo.vh",
               ROOT / "cores/cps1/hdl/pal_lut.hex", ROOT / "modules/fx68k/hdl/microrom.mem",
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
-    if core == "s16b":
+    if core in ("s16", "s16b"):
         paths = [src for src in paths if src.name not in ("turbo.vh", "pal_lut.hex")]
         # JTFRAME emits the controller store as a binary text file with
         # a .uc suffix. Use the shell's supported memory-file extension.
@@ -142,8 +142,14 @@ def project(core, scratch, jtframe, out):
         kind = "VERILOG_INCLUDE" if name == "jtframe_game_instance.v" else KINDS[src.suffix]
         shutil.copyfile(src, out / name)
         entries.append(f"set_global_assignment -name {kind}_FILE {name}\n")
-    if core == "s16b":
-        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s16b.patch", cwd=out)
+    if core in ("s16", "s16b"):
+        # Both boards use jts16_game and the same memory wrapper ports.
+        patch = FES / "s16b.patch"
+        if core == "s16":
+            adapter = patch.read_bytes().replace(b"jts16b_game_sdram", b"jts16_game_sdram")
+            patch = work / "s16.patch"
+            patch.write_bytes(adapter.replace(b"JTS16B;;", b"JTS16;;").replace(b"System 16B", b"System 16A"))
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", patch, cwd=out)
     if core == "cps15":
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "cps15-palette.patch", cwd=out)
     (out / "files.qip").write_text("".join(sorted(entries)))

@@ -9,14 +9,14 @@ module pll(input wire refclk, rst, output logic locked,
         outclk_2 = 0;
         outclk_3 = 0;
     end
-`ifdef S16B
+`ifdef JTFRAME_PLL6293
     localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 7862;
 `else
     localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 7500;
 `endif
     always #HALF_PERIOD outclk_0 = ~outclk_0;
     initial begin
-`ifdef S16B
+`ifdef JTFRAME_PLL6293
         forever begin
             @(posedge outclk_2);
             #CAPTURE_PHASE outclk_1 = 1;
@@ -29,7 +29,7 @@ module pll(input wire refclk, rst, output logic locked,
     end
     always @(posedge outclk_0) outclk_2 <= ~outclk_2;
     always @(posedge outclk_2) outclk_3 <= ~outclk_3;
-`ifdef S16B
+`ifdef JTFRAME_PLL6293
     // 348 VCO clocks, or 144 ns. Game clocks are rounded to whole ps.
     initial outclk_4 = 0;
     always #72000 outclk_4 = ~outclk_4;
