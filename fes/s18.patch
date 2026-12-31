@@ -1,0 +1,56 @@
+--- a/jtframe_mister.sv
++++ b/jtframe_mister.sv
+@@ -768,14 +768,9 @@
+ 
+ // FES: the shell's hps_io reads its configuration from a parameter.
+ localparam CONF_STR = {
+-`ifdef CPS1
+-    "JTCPS1;;DIP;O67,FX volume,High,Highest,Lowest,Low;",
+-`else
+-    "JTCPS2;;O7,Hold P1 for slow,Off,On;OA,Service mode,Off,On;",
+-`endif
+-    "OD,Turbo,Off,On;OC,Show credits in pause,On,Off;",
+-    "J1,Button 1,Button 2,Button 3,Button 4,Button 5,Button 6,Start,Coin,Pause,Test,Service;",
+-    "jn,A,B,X,Y,L,R,Start,Select,L2,R2,L3;R0,Reset;"
++    "JTS18;;DIP;OE,Video timing,60 Hz,Original 57 Hz;",
++    "J1,Button 1,Button 2,Button 3,Button 4,Start,Coin,Pause,Test,Service;",
++    "jn,A,B,X,Y,Start,Select,L2,R2,L3;R0,Reset;"
+ };
+ 
+ // FES: a byte takes three clocks from hps_wr through u_dwnld and
+--- a/jts18_game.v
++++ b/jts18_game.v
+@@ -225,4 +225,5 @@
+ /* verilator tracing_off */
+ jts18_video #(.DUAL_RATE(DUAL_RATE)) u_video(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk48      ( clk       ),
+--- a/jts18_video.v
++++ b/jts18_video.v
+@@ -6,4 +6,5 @@
+     parameter DUAL_RATE = 0
+ )(
++    input              clk96,
+     input              rst,
+     input              clk48,
+@@ -134,4 +135,5 @@
+ /* verilator tracing_on */
+ jts18_video16 #(.DUAL_RATE(DUAL_RATE)) u_video16(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk48     ),
+--- a/jts18_video16.v
++++ b/jts18_video16.v
+@@ -8,4 +8,5 @@
+ 
+ module jts18_video16(
++    input              clk96,
+     input              rst,
+     input              clk,
+@@ -175,4 +176,5 @@
+ 
+ jts16_obj #(.MODEL(MODEL), .PXL_DLY(9'd17)) u_obj(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),

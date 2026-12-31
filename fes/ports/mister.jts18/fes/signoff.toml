@@ -1,0 +1,19 @@
+# Low-severity advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
+version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "s18-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The Z80 and wait counter reset from this signal and the tile fetch state uses it as an enable."
+

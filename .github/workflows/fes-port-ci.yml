@@ -37,7 +37,8 @@ jobs:
       - name: Check out only the public JTFRAME dependencies at their gitlinks
         run: |
           git submodule update --init --jobs 4 -- \
-            modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16 modules/jt7759 modules/jt8255
+            modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16 modules/jt7759 modules/jt8255 modules/jt12
+          git -C modules/jt12 submodule update --init -- jt49
       - name: Compare all port trees with a fresh export
         run: python3 fes/export.py --fes .fes-tools --check
 

@@ -8,7 +8,7 @@ printf 'owner: FES JTFRAME / transfer simulation\npurpose: Verilator build\nexpi
 echo "Transfer simulation in $work"
 # CPS-1.5 uses the CPS-1 video engine with its own graphics banking table.
 cmp "$jt/cores/cps15/hdl/mappers.inc" "$jt/fes/ports/mister.jtcps15/mappers.inc"
-for n in cps1 cps15 cps2 s16 s16b; do
+for n in cps1 cps15 cps2 s16 s16b s18; do
     cd "$jt/fes/ports/mister.jt$n"
     obj="$work/$n"
     mkdir "$obj"
@@ -20,7 +20,7 @@ done
 
 # All exports carry the same CPU RTL. Check the actual synthesis ROM once.
 for file in fx68k.sv nanorom.mem; do
-    for n in cps15 cps2 s16 s16b; do
+    for n in cps15 cps2 s16 s16b s18; do
         cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jt$n/$file"
     done
 done

@@ -11,12 +11,14 @@ module pll(input wire refclk, rst, output logic locked,
     end
 `ifdef JTFRAME_PLL6293
     localparam HALF_PERIOD = 4966, CAPTURE_PHASE = 7862;
+`elsif S18
+    localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 8333;
 `else
     localparam HALF_PERIOD = 5208, CAPTURE_PHASE = 7500;
 `endif
     always #HALF_PERIOD outclk_0 = ~outclk_0;
     initial begin
-`ifdef JTFRAME_PLL6293
+`ifndef JTFRAME_SDRAM96
         forever begin
             @(posedge outclk_2);
             #CAPTURE_PHASE outclk_1 = 1;

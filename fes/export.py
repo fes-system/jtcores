@@ -11,8 +11,9 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-CORES = ("cps1", "cps15", "cps2", "s16", "s16b")
-MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255")
+SEGA = ("s16", "s16b", "s18")
+CORES = ("cps1", "cps15", "cps2", *SEGA)
+MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255", "jt12")
 # The shell owns the framebuffer, presentation and capture. The kit sends
 # byte-wide downloads to hps_io instead of notifying a DDR staging address.
 OMIT = {"JTFRAME_MR_DDRLOAD", "JTFRAME_VERTICAL", "MISTER_FB", "JTFRAME_REGRESSION",
@@ -47,10 +48,14 @@ def macros(lines, core):
                         JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1",
                         JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1611")
         expected["JTFRAME_SDRAM96"] = None
+    if core == "s18":
+        expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="4", JTFRAME_MCLK="48000000",
+                        JTFRAME_HEADER="32", JTFRAME_PLL6000="1", JTFRAME_SDRAM96=None,
+                        JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1536")
     for name, value in expected.items():
         if result.get(name) != value:
             raise ValueError(f"review DE25 adapter for {name}")
-    if core in ("s16", "s16b"):
+    if core in SEGA:
         # Spread six single refreshes over the same period. A batch of six
         # can block a character fetch past the 64-clock shifter reload.
         result["JTFRAME_RFSH_N"] = "11'd6"
@@ -83,17 +88,21 @@ def project(core, scratch, jtframe, out):
     shutil.copytree(FES / "sdram/rtl", out / "rtl")
     (out / "fes").mkdir()
     memory = "s16b-sdram.toml" if core in ("s16", "s16b") else "sdram/sdram.toml"
+    if core == "s18":
+        memory = "s18-sdram.toml"
     shutil.copyfile(FES / memory, out / "fes/sdram.toml")
     shutil.copyfile(FES / f"{core}-signoff.toml", out / "fes/signoff.toml")
     shutil.copyfile(FES / f"{core}.toml", out / "fes/port.toml")
-    if core in ("s16", "s16b"):
+    if core == "s18":
+        shutil.copyfile(FES / "s18-pll.v", out / "rtl/pll/pll_0002.v")
+    elif core in SEGA:
         shutil.copyfile(FES / "s16b-pll.v", out / "rtl/pll/pll_0002.v")
     paths = []
     for line in (work / "files").read_text().splitlines():
         src = ROOT / line
         if src.suffix in (".sdc", ".qip"):
             # Use only the shell timing constraints. Keep all game paths single-cycle.
-            if core in ("s16", "s16b") and line in (
+            if core in SEGA and line in (
                     "cores/s16/syn/timing.sdc", "cores/s16b/syn/timing.sdc",
                     "modules/jt8051/syn/timing.sdc", "modules/jtframe/target/mister/syn/pll6293.qip",
                     "modules/jtframe/target/mister/syn/sdram_clk48.sdc"):
@@ -117,7 +126,7 @@ def project(core, scratch, jtframe, out):
               JT / "hdl/video/logomap.hex", ROOT / "cores/cps1/hdl/turbo.vh",
               ROOT / "cores/cps1/hdl/pal_lut.hex", ROOT / "modules/fx68k/hdl/microrom.mem",
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
-    if core in ("s16", "s16b"):
+    if core in SEGA:
         paths = [src for src in paths if src.name not in ("turbo.vh", "pal_lut.hex")]
         # JTFRAME emits the controller store as a binary text file with
         # a .uc suffix. Use the shell's supported memory-file extension.
@@ -127,7 +136,10 @@ def project(core, scratch, jtframe, out):
         ctrl.write_text(ctrl.read_text().replace('"jt8051.uc"', '"jt8051.mem"'))
         params = work / "jt8051_param.vh"
         stabilise_jt8051_header(params)
-        paths += [FES / "s16b-ram.v", FES / "s16b-readback.v", ctrl, work / "jt8051.mem", params, work / "fir_192k_4k.hex"]
+        fir = "fir_192k_13k.hex" if core == "s18" else "fir_192k_4k.hex"
+        paths += [FES / "s16b-ram.v", ctrl, work / "jt8051.mem", params, work / fir]
+        if core != "s18":
+            paths.append(FES / "s16b-readback.v")
     if core == "cps15":
         paths.append(ROOT / "cores/cps15/hdl/mappers.inc")
     if core == "cps1":
@@ -142,6 +154,16 @@ def project(core, scratch, jtframe, out):
         kind = "VERILOG_INCLUDE" if name == "jtframe_game_instance.v" else KINDS[src.suffix]
         shutil.copyfile(src, out / name)
         entries.append(f"set_global_assignment -name {kind}_FILE {name}\n")
+    if core in SEGA:
+        common = (FES / "sega.patch").read_bytes()
+        if core != "s18":
+            common = common.replace(b"48 or 50.347 MHz", b"50.347 MHz")
+        common = common.replace(b"jts16b_game_sdram", f"jt{core}_game_sdram".encode())
+        shared = work / "sega.patch"
+        shared.write_bytes(common)
+        run("patch", "--binary", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", shared, cwd=out)
+    if core == "s18":
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s18.patch", cwd=out)
     if core in ("s16", "s16b"):
         # Both boards use jts16_game and the same memory wrapper ports.
         patch = FES / "s16b.patch"
@@ -169,6 +191,10 @@ def main():
         if (run("git", "rev-parse", "HEAD", cwd=path) != run("git", "rev-parse", f"HEAD:modules/{name}")
                 or run("git", "status", "--porcelain", cwd=path)):
             raise ValueError(f"need clean pinned modules/{name}")
+    jt12 = ROOT / "modules/jt12"
+    if (run("git", "rev-parse", "HEAD", cwd=jt12 / "jt49")
+            != run("git", "rev-parse", "HEAD:jt49", cwd=jt12)):
+        raise ValueError("need pinned modules/jt12/jt49")
     with tempfile.TemporaryDirectory(prefix="de25-jtframe-") as tmp:
         scratch = Path(tmp)
         os.environ["JTBIN"] = str(scratch)
