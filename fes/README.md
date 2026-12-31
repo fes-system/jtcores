@@ -1,4 +1,4 @@
-# Capcom CPS and Sega System 16A and 16B on the FES DE25
+# Capcom CPS and Sega System 16A, 16B and 18 on the FES DE25
 
 These experimental projects use JTFRAME's MiSTer target, the upstream game
 RTL and its memory and sound generators. No project includes game media.
@@ -13,6 +13,7 @@ core and reads the controller labels and settings from the MRA.
 | JTCPS2 | `mister.jtcps2` | QSound |
 | JTS16 | `mister.jts16` | YM2151 and 7751 PCM |
 | JTS16B | `mister.jts16b` | YM2151 and uPD7759 |
+| JTS18 | `mister.jts18` | Dual JT12 and PCM |
 
 CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
@@ -64,14 +65,15 @@ Use a clean checkout of this fork and a sibling FES checkout with shared-fork
 support. Install Python 3.11+, Go with toolchain selection, Git, patch and diff. The test benches use Verilator 5 and a C++ compiler.
 
 ```sh
-git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16 modules/jt7759 modules/jt8255
+git submodule update --init modules/fx68k modules/jt51 modules/jt6295 modules/jtdsp16 modules/jt7759 modules/jt8255 modules/jt12
+git -C modules/jt12 submodule update --init -- jt49
 python3 fes/export.py --fes ../fes --check
 bash fes/sdram/test.sh ../fes
 bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh all five exports. Review any obsolete file reported
+Omit `--check` to refresh all six exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
@@ -85,7 +87,7 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   `hps_io`. Status bit 0 holds the game in reset during file transfers.
   The downloader remains active. A byte in transit and an outstanding
   SDRAM write both stall the next host word, including during refresh.
-  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16A and 16B) image with the original sync
+  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16A, 16B and 18) image with the original sync
   timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports
   signed stereo audio. The alternate DDR address loader and DB15 are unused.
 * `sdram/de25.patch` gives the board independent byte masks, CAS 3,
@@ -101,6 +103,15 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
+* System 18 combines a VDP with the System 16 video layers. It runs the
+  controller at 48 MHz, with a 96 MHz RAM clock and a 24 MHz auxiliary
+  clock. The same 50 MHz reference drives all outputs of one PLL. Pin
+  capture follows the rising controller edge by 20 VCO cycles (8333 ps).
+  Refresh is distributed over each 1536 clocks, one command every 256
+  cycles. The loader uses the bank offsets in the 32-byte MRA header.
+  The PCM and palette memories use the two-phase M20K schedule below at
+  96 MHz. The RAM bench compares both ports with JTFRAME over 131,072
+  cycles, including 65,536 same-address pairs and masked palette writes.
 * System 16A and 16B use a 50.347 MHz controller and a 25.174 MHz auxiliary clock
   from the same 50 MHz reference. The pixel enable divides the controller by
   eight. The SDRAM uses two-word bursts. The controller samples the pins
