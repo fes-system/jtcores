@@ -33,6 +33,7 @@ verilator --binary --timing -j 4 --Mdir "$obj" --top-module nano_tb fx68k.sv "$j
 timeout 30 "$obj/Vnano_tb"
 
 bash "$jt/fes/sim/s16b_ram.sh" "$work"
+bash "$jt/fes/sim/s18_ram.sh" "$work"
 bash "$jt/fes/sim/sprites.sh" "$work"
 bash "$jt/fes/sim/pole.sh" "$work"
 bash "$jt/fes/sim/palette.sh" "$work"
