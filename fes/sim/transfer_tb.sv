@@ -3,9 +3,9 @@
 `timescale 1ps/1ps
 module transfer_tb;
 `ifndef JTFRAME_SDRAM96
-    localparam int WIDTH = 320, HEADER = 32;
+    localparam int WIDTH = 320, HEADER = `JTFRAME_HEADER;
 `else
-    localparam int WIDTH = 384, HEADER = 64;
+    localparam int WIDTH = 384, HEADER = `JTFRAME_HEADER;
 `endif
     function automatic [7:0] sample(input int i);
         // Keep the entire synthetic payload below the first bank boundary.
@@ -149,7 +149,7 @@ module transfer_tb;
         $display("PASS 128-byte EEPROM restore and upload");
 `endif
         raster();
-`ifdef JTFRAME_PLL6293
+`ifdef JTS16_MAIN
         // The short file only touches bank zero. A valid raster and
         // release from reset do not imply that later banks were written.
         if (dut.programmed != 4'b0001 || !dut.released || dut.panel)
