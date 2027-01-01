@@ -195,7 +195,10 @@ always @( posedge clk ) begin
                 end else if( skip_blank_lines ) begin
                     fb_done  <= 1;
                     do_wr    <= 0;
-                end else if( do_wr && hcnt<hlim && lhbl ) begin // do not start too late so it doesn't run over H blanking
+                // FES: short sprite lists can finish in fewer than 512
+                // clocks. Keep the request pending until the old bank is
+                // clear. Both operations share fb_addr. Reads can overlap.
+                end else if( do_wr && !fb_clr && hcnt<hlim && lhbl ) begin
                     fb_addr  <= 1;
                     wr_addr  <= 0;
                     act_addr <= { fb_wr_bank, wr_v, {BRAM_HW{1'd0}}  };

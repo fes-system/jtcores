@@ -45,6 +45,15 @@ verilator --binary --timing -j 4 -Wno-fatal --Mdir "$obj" --top-module pack_tb \
     >"$obj/build.log" 2>&1 || { tail -30 "$obj/build.log"; exit 1; }
 timeout 60 "$obj/Vpack_tb"
 
+# Exercise the early completion case independently of upstream.
+obj="$work/short-lines"
+mkdir "$obj"
+cp "$work/OWNER" "$obj/"
+verilator --binary --timing -j 4 -Wno-fatal --Mdir "$obj" --top-module clear_tb \
+    jtframe_ram.v jtframe_lfbuf_bram_ctrl.v "$jt/fes/sim/clear_tb.sv" \
+    >"$obj/build.log" 2>&1 || { tail -30 "$obj/build.log"; exit 1; }
+timeout 30 "$obj/Vclear_tb"
+
 bash "$jt/fes/sim/s16b_ram.sh" "$work"
 bash "$jt/fes/sim/s18_ram.sh" "$work"
 bash "$jt/fes/sim/sprites.sh" "$work"
