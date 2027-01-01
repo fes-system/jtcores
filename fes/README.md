@@ -117,7 +117,11 @@ HDL. The listed submodules and the parent carry GPL version 3 licence texts.
 * OutRun and Space Harrier each use two FX68K instances and the
   50.347 MHz System 16 clock plan. They share its SDRAM arbitration and
   refresh schedule. OutRun uses JTFRAME’s BRAM line-frame buffer for
-  sprites, leaving DDR to the shell. The Space Harrier header decoder
+  sprites, leaving DDR to the shell. It stores all 14 sprite bits in
+  a 10-bit bank plus one byte per adjacent pair for the upper nibbles.
+  The packed sprite test compares every address
+  in both 512 × 256 frames against the original controller.
+  The Space Harrier header decoder
   comes from the same upstream board description as the MRA generator.
   `road.patch` passes the physical D-pad and signed stick axes separately
   so the digital overrides in the cabinet logic only see real button presses.

@@ -102,17 +102,27 @@ always @(posedge clk) begin
     endcase
 end
 
-// FES: OutRun writes whole pixels. Bits 15:14 are tied low in
-// jtoutrun_video. Split the other 14 bits across 2048x10 and 4096x4
-// M20Ks so both 512x256 frame banks fit without changing addressing.
+// FES: OutRun ties fb_keep low and writes complete 512-pixel lines
+// starting at even addresses. jtoutrun_video ties bits 15:14 low.
+// Store ten bits per pixel and pack the upper nibbles of each pair
+// into one byte. Both stores use 2048-deep M20Ks. Select the read
+// nibble with the address bit delayed by the synchronous RAM latency.
+reg [3:0] even_hi;
+reg       odd_q;
+wire [7:0] pair_q;
+always @(posedge clk) begin
+    odd_q <= bram_addr[0];
+    if (bram_wr && !bram_addr[0]) even_hi <= fb_din[13:10];
+end
 assign bram_q[15:14] = 2'b00;
+assign bram_q[13:10] = odd_q ? pair_q[7:4] : pair_q[3:0];
 jtframe_ram #(.AW(AW), .DW(10)) u_lo(
     .clk(clk), .cen(1'b1), .addr(bram_addr),
     .we(bram_wr), .data(fb_din[9:0]), .q(bram_q[9:0])
 );
-jtframe_ram #(.AW(AW), .DW(4)) u_hi(
-    .clk(clk), .cen(1'b1), .addr(bram_addr),
-    .we(bram_wr), .data(fb_din[13:10]), .q(bram_q[13:10])
+jtframe_ram #(.AW(AW-1), .DW(8)) u_hi(
+    .clk(clk), .cen(1'b1), .addr(bram_addr[AW-1:1]),
+    .we(bram_wr && bram_addr[0]), .data({fb_din[13:10], even_hi}), .q(pair_q)
 );
 
 always @( posedge clk ) begin
