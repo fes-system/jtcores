@@ -1,3 +1,33 @@
+**This is the [FES](https://github.com/fes-system/fes) version, for the DE25-Nano.** It is a fork of [jotego/jtcores](https://github.com/jotego/jtcores). The work is on the `fes` branch.
+
+FES builds these of its boards, from upstream's game RTL:
+
+| Board | FES core | MRA's RBF name |
+| --- | --- | --- |
+| Capcom CPS-1 | `mister.jtcps1` | JTCPS1 |
+| Capcom CPS-1.5 | `mister.jtcps15` | JTCPS15 |
+| Capcom CPS-2 | `mister.jtcps2` | JTCPS2 |
+| Sega System 16A | `mister.jts16` | JTS16 |
+| Sega System 16B | `mister.jts16b` | JTS16B |
+| Sega System 18 | `mister.jts18` | JTS18 |
+| Sega OutRun | `mister.jtoutrun` | JTOUTRUN |
+| Sega Space Harrier | `mister.jtharier` | JTHARIER |
+
+What FES changed:
+
+- JTFRAME's MiSTer target is adapted to the FES shell, and its SDRAM controller to the DE25's memory chips.
+- Work RAM, palettes and sprite buffers use block RAM that the DE25 has, checked against the originals in simulation.
+- The sound filters keep their full precision under Quartus Pro.
+- OutRun and Space Harrier take the pad's analog sticks.
+- System 16A and 16B have an optional Board status display that shows how far the board got at start-up.
+- High scores are not saved yet.
+
+The details, and how to rebuild the projects in `fes/ports`, are in [fes/README.md](fes/README.md). Games tested on FES are listed at [fes-system.org](https://fes-system.org/cores/). No game ROMs are included: you supply your own sets.
+
+The rest of this page is upstream's.
+
+---
+
 # JTCORES FPGA Arcade Hardware by Jose Tejada (@topapate)
 
 You can show your appreciation through
