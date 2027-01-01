@@ -50,6 +50,7 @@ def macros(lines, core):
                         JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1611")
         expected["JTFRAME_SDRAM96"] = None
     if core in ROAD:
+        result["FES_NATIVE_STICKS"] = "1"
         expected.update(JTFRAME_CLK24=None, JTFRAME_CLK48="1",
                         JTFRAME_HEADER="16" if core == "outrun" else "8",
                         JTFRAME_BUTTONS="4" if core == "outrun" else "3")
@@ -87,11 +88,16 @@ def stabilise_jt8051_header(path):
 def project(core, scratch, jtframe, out):
     work = scratch / core
     work.mkdir()
-    if core == "s18":
+    pause_trees = {
+        "s18": "00f95038680013367b57f869da8b08b29d61d9d4",
+        "harier": "f29ef75901621cb7b1a1c409aa7a84bf46eec874",
+        "outrun": "2f767eaaa4408443b3b17221b483f4777e62bf31",
+    }
+    if core in pause_trees:
         # The pause screen embeds the version and date. Name the upstream
         # source, never the commit containing the generated screen itself.
-        if run("git", "rev-parse", "HEAD:cores/s18").strip() != "00f95038680013367b57f869da8b08b29d61d9d4":
-            raise ValueError("update the System 18 pause screen revision with the new upstream tree")
+        if run("git", "rev-parse", f"HEAD:cores/{core}").strip() != pause_trees[core]:
+            raise ValueError(f"update the {core} pause screen revision with the new upstream tree")
         env = dict(os.environ, JTFRAME_SOURCE_COMMIT="398f033a85659076a3a584b9377943dcc49328a3",
                    SOURCE_DATE_EPOCH="1798384251")
         subprocess.run([jtframe, "msg", core], cwd=work, env=env, check=True)
@@ -190,6 +196,8 @@ def project(core, scratch, jtframe, out):
         shared = work / "sega.patch"
         shared.write_bytes(common)
         run("patch", "--binary", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", shared, cwd=out)
+    if core in ROAD:
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "road.patch", cwd=out)
     if core == "s18":
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s18.patch", cwd=out)
     if core in ("s16", "s16b"):
@@ -230,7 +238,7 @@ def main():
         jtframe = scratch / "jtframe"
         run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
-        run(jtframe, "mra", "cps1", "cps15", "cps2", "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
+        run(jtframe, "mra", "cps1", "cps15", "cps2", "harier", "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
             "--path", scratch)
         for patch in ("target.patch", "sdram/de25.patch", "sprites.patch", "audio.patch"):
             for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):

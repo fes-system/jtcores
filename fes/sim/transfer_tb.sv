@@ -102,8 +102,17 @@ module transfer_tb;
         user_cmd(2, 'hff0, 0);
         user_cmd(3, 'h812, 0);
         user_cmd('h1a, 0, 'h8141);
+`ifdef FES_NATIVE_STICKS
+        user_cmd('h3d, 0, 'h9367);
+        if (dut.joyana_l1 != 'h8141 || dut.joyana_r1 != 'h9367 ||
+            dut.u_frame.joystick1 != 'hff0 || dut.u_frame.joystick2 != 'h812)
+            $fatal(1, "native sticks must not force digital directions");
+        user_cmd('h1a, 0, 0);
+        user_cmd('h3d, 0, 0);
+`else
         if (dut.u_frame.joystick1 != 'hff9 || dut.u_frame.joystick2 != 'h812)
             $fatal(1, "controls %h %h",dut.u_frame.joystick1,dut.u_frame.joystick2);
+`endif
         user_cmd(2, 6, 0);
         if (dut.u_frame.joystick1 != 6) $fatal(1, "D-pad priority");
         start_file(0);

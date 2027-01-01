@@ -253,6 +253,7 @@ set_global_assignment -name VERILOG_FILE jtharier_colmix.v
 set_global_assignment -name VERILOG_FILE jtharier_dtack_cen.v
 set_global_assignment -name VERILOG_FILE jtharier_game.v
 set_global_assignment -name VERILOG_FILE jtharier_game_sdram.v
+set_global_assignment -name VERILOG_FILE jtharier_header.v
 set_global_assignment -name VERILOG_FILE jtharier_main.v
 set_global_assignment -name VERILOG_FILE jtharier_obj.v
 set_global_assignment -name VERILOG_FILE jtharier_obj_draw.v

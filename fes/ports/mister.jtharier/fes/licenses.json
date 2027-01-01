@@ -1585,6 +1585,12 @@
       "basis": "header",
       "copyright": [],
       "license": "GPL-3.0-or-later",
+      "path": "jtharier_header.v"
+    },
+    {
+      "basis": "header",
+      "copyright": [],
+      "license": "GPL-3.0-or-later",
       "path": "jtharier_main.v"
     },
     {

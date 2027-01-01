@@ -1,6 +1,7 @@
 set_global_assignment -name VERILOG_MACRO "CORENAME=JTOUTRUN"
 set_global_assignment -name VERILOG_MACRO "FAMILY_AGILEX5=1"
 set_global_assignment -name VERILOG_MACRO "FD1089_START='h29A000"
+set_global_assignment -name VERILOG_MACRO "FES_NATIVE_STICKS=1"
 set_global_assignment -name VERILOG_MACRO "GAMETOP=jtoutrun_game_sdram"
 set_global_assignment -name VERILOG_MACRO "JTFRAME_180SHIFT=0"
 set_global_assignment -name VERILOG_MACRO "JTFRAME_ARX=4"
