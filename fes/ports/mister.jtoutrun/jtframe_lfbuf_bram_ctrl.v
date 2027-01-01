@@ -31,6 +31,7 @@ module jtframe_lfbuf_bram_ctrl #(parameter
     output     [  15:0] fb_dout,
     output reg [HW-1:0] rd_addr,
     output reg          line,
+    output              draw_line,
     output reg          scr_we,
 
     // Status
@@ -67,6 +68,9 @@ localparam [15:0] LFBUF_CLR = `ifndef JTFRAME_LFBUF_CLR 0 `else `JTFRAME_LFBUF_C
 assign fb_clr_over = &fb_addr;
 assign rd_over     = &rd_addr[BRAM_HW-1:0];
 assign wr_over     = &wr_addr[BRAM_HW-1:0];
+// The copy owns line until the last write. The sprite engine can
+// draw into the other, already cleared bank throughout that copy.
+assign draw_line   = line ^ ~bram_we;
 assign bram_addr   = act_addr;
 assign nx_rd_addr  = rd_addr + 1'd1;
 assign nx_req_addr = nx_rd_addr + 1'd1;
@@ -199,6 +203,9 @@ always @( posedge clk ) begin
                 // clocks. Keep the request pending until the old bank is
                 // clear. Both operations share fb_addr. Reads can overlap.
                 end else if( do_wr && !fb_clr && hcnt<hlim && lhbl ) begin
+                    // Release the scanner now. wr_v is captured in
+                    // act_addr, so the next request can queue during WRITE.
+                    fb_done  <= 1;
                     fb_addr  <= 1;
                     wr_addr  <= 0;
                     act_addr <= { fb_wr_bank, wr_v, {BRAM_HW{1'd0}}  };
@@ -232,7 +239,6 @@ always @( posedge clk ) begin
                     bram_we <= 1;
                     fb_addr  <= 0;
                     line     <= ~line;
-                    fb_done  <= 1;
                     fb_clr   <= 1;
                     st       <= IDLE;
                 end

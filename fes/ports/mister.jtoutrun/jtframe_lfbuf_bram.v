@@ -50,7 +50,7 @@ localparam BRAM_HW =
     HW;
 `endif
 
-wire          frame, fb_blank, fb_clr, fb_done, line, scr_we;
+wire          frame, fb_blank, fb_clr, fb_done, line, draw_line, scr_we;
 wire [HW-1:0] fb_addr, rd_addr;
 wire [  15:0] fb_din, fb_dout;
 wire [VW-1:0] vread;
@@ -79,6 +79,7 @@ jtframe_lfbuf_bram_ctrl #(.HW(HW),.VW(VW),.BRAM_HW(BRAM_HW)) u_ctrl (
     // data read from external memory to screen buffer
     // during h blank
     .line       ( line      ),
+    .draw_line  ( draw_line ),
     .scr_we     ( scr_we    ),
 
     .st_addr    ( st_addr   ),
@@ -129,6 +130,7 @@ jtframe_lfbuf_line #(.DW(DW),.HW(HW),.VW(VW)) u_line(
     // data read from external memory to screen buffer
     // during h blank
     .line       ( line      ),
+    .draw_line  ( draw_line ),
     .scr_we     ( scr_we    )
 );
 

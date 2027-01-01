@@ -56,7 +56,7 @@ module jtframe_lfbuf_line #(parameter
     // data read from external memory to screen buffer
     // during h blank
     input      [  15:0] fb_dout,
-    input               line,
+    input               line, draw_line,
     input               scr_we
 );
 
@@ -248,7 +248,7 @@ fes_s16b_ram #(.AW(HW+1), .DW(16), .LANES(1)) u_linein(
     .q0     ( fb_din        ),
     // Get new pixels from core
     .data1  ( { {16-DW{1'b0}}, ln_data } ),
-    .addr1  ( { line, ln_addr } ),
+    .addr1  ( { draw_line, ln_addr } ),
     .we1    ( ln_we         ), // the core should not send transparent pixels
     .q1     ( linein_pxl    )
 );
