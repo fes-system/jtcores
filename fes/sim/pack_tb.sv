@@ -31,6 +31,14 @@ module pack_tb;
     initial begin
         repeat (8) @(negedge clk);
         rst=0;
+        // Measure the horizontal period before issuing the first request.
+        // Otherwise it stalls into the second line, where a new request
+        // interrupts the upstream erase. clear_tb checks that case separately.
+        for (int t=0;t<3200;t++) begin
+            @(negedge clk);
+            lhbl=t>=640;
+            pxl_cen=(t%8)==7;
+        end
         for (int n=0;n<1024;n++) begin
             frame=n[8]; vrender=n[7:0]; ln_v=vrender;
             for (int t=0;t<3200;t++) begin
@@ -43,7 +51,7 @@ module pack_tb;
             end
         end
         if(written!=262144 || checked!=262144) $fatal(1,"coverage %d %d",written,checked);
-        $display("PASS all %d addresses written and read, 3276800 clocks",checked);
+        $display("PASS all %d addresses written and read, 3276800 transfer clocks",checked);
         $finish;
     end
 endmodule
