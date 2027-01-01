@@ -60,7 +60,6 @@ reg  [VW-1:0] wr_v;
 
 wire   [AW-1:0] bram_addr;
 wire   [15:0] bram_q;
-wire   [ 1:0] bram_we_mask;
 reg           bram_we;
 
 localparam [15:0] LFBUF_CLR = `ifndef JTFRAME_LFBUF_CLR 0 `else `JTFRAME_LFBUF_CLR `endif ;
@@ -72,7 +71,6 @@ assign bram_addr   = act_addr;
 assign nx_rd_addr  = rd_addr + 1'd1;
 assign nx_req_addr = nx_rd_addr + 1'd1;
 assign bram_wr     = ~bram_we && (!fb_keep || fb_din != LFBUF_CLR);
-assign bram_we_mask= {2{bram_wr}};
 assign fb_dout     = ~bram_we ? 16'd0    : bram_q;
 assign fb_rd_bank  = fb_keep ? 1'b0 : ~frame;
 assign fb_wr_bank  = fb_keep ? 1'b0 :  frame;
@@ -104,12 +102,17 @@ always @(posedge clk) begin
     endcase
 end
 
-jtframe_ram16 #(.AW(AW)) u_ram(
-    .clk        ( clk          ),
-    .data       ( fb_din       ),
-    .addr       ( bram_addr    ),
-    .we         ( bram_we_mask ),
-    .q          ( bram_q       )
+// FES: OutRun writes whole pixels. Bits 15:14 are tied low in
+// jtoutrun_video. Split the other 14 bits across 2048x10 and 4096x4
+// M20Ks so both 512x256 frame banks fit without changing addressing.
+assign bram_q[15:14] = 2'b00;
+jtframe_ram #(.AW(AW), .DW(10)) u_lo(
+    .clk(clk), .cen(1'b1), .addr(bram_addr),
+    .we(bram_wr), .data(fb_din[9:0]), .q(bram_q[9:0])
+);
+jtframe_ram #(.AW(AW), .DW(4)) u_hi(
+    .clk(clk), .cen(1'b1), .addr(bram_addr),
+    .we(bram_wr), .data(fb_din[13:10]), .q(bram_q[13:10])
 );
 
 always @( posedge clk ) begin
