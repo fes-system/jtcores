@@ -24,10 +24,10 @@ module clear_tb;
             pixels[{~line, fb_addr}] <= 0;
             clears++;
         end
-        if (fb_done && ln_v<15) begin
+        if (fb_done) begin
             if (!dut.bram_wr || draw_line==line || fb_clr)
                 $fatal(1,"next line must start in the free bank during copy");
-            if (!ln_v[0]) pixels[{draw_line,9'd340}] <= 16'h1267;
+            if (!dut.wr_v[0]) pixels[{draw_line,9'd340}] <= 16'h1267;
         end
         if (!rst && dut.bram_wr) begin
             if (dut.bram_addr !== 18'(writes)) $fatal(1,"unexpected address %d at write %d", dut.bram_addr, writes);
@@ -62,6 +62,30 @@ module clear_tb;
         if (writes!=8192 || clears!=8192 || reads!=9*512)
             $fatal(1,"writes=%d clears=%d reads=%d",writes,clears,reads);
         $display("PASS 16 short lines, 8192 clears, 9 concurrent raster reads");
+        // Follow with a synthetic dense scene. A 3000-clock scan fits
+        // inside a raster period only if the 512-clock copy overlaps it.
+        // Each row emits the same markers, including during display reads.
+        for (int t=0;t<226*3200;t++) begin
+            @(negedge clk);
+            lhbl=t%3200>=640;
+            pxl_cen=t%8==7;
+            ln_done=0;
+            if (t==0) begin
+                ln_v=16;
+                delay_left=3000;
+            end
+            if (fb_done && ln_v<239) begin
+                ln_v++;
+                delay_left=3000;
+            end
+            if (delay_left>0) begin
+                delay_left--;
+                if (delay_left==0) ln_done=1;
+            end
+        end
+        if (writes!=240*512 || clears!=240*512)
+            $fatal(1,"dense scene missed deadline: writes=%d clears=%d",writes,clears);
+        $display("PASS 224 dense lines within 226 raster periods");
         $finish;
     end
 endmodule
