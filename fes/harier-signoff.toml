@@ -39,3 +39,11 @@ count = 1
 minimum = 0
 match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
 qualifier = "The registered jtframe_rsthold output fans out across the two CPUs and the video and sound blocks. The advisory describes placement distance on this game reset. All endpoints remain timed."
+
+[[basis]]
+rule = "TMC-20602"
+name = "harier-board-select-placement"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_game\|u_header\|hangon(?:~DUPLICATE)?' }
+qualifier = "jtharier_header registers header byte zero bit three only during a header write. This board selection feeds CPU address decoding and video logic and remains constant during play. Quartus may replicate the register to serve these separated loads. All paths remain timed."
