@@ -34,6 +34,7 @@ module jtframe_obj_buffer_rd #(parameter
                          // for at least two clock cycles
 )(
     input   clk,
+    input   clk96,
     input   LHBL,
     input   flip,
     // New data writes
@@ -107,9 +108,9 @@ always @(posedge clk) begin
     if( delete_we ) rd_data <= dump_data;
 end
 
-jtframe_dual_ram #(.AW(AW+1),.DW(EW)) u_line(
-    .clk0   ( clk           ),
-    .clk1   ( clk           ),
+fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
+    .clk96  ( clk96     ),
+    .clk    ( clk       ),
     // Port 0
     .data0  (wr_data[EW-1:0]),
     .addr0  ( {line,wr_af}  ),
@@ -196,6 +197,7 @@ module jtframe_obj_buffer #(parameter
     KEEP_OLD    = 0
 )(
     input   clk,
+    input   clk96,
     input   LHBL,
     input   flip,
     input   [DW-1:0] wr_data,
@@ -219,6 +221,7 @@ jtframe_obj_buffer_rd #(
     .SHADOW     ( SHADOW      ),
     .KEEP_OLD   ( KEEP_OLD    )
 ) u_buffer(
+    .clk96      ( clk96       ),
     .clk        ( clk         ),
     .LHBL       ( LHBL        ),
     .flip       ( flip        ),

@@ -4,7 +4,7 @@
 
 module jtharier_video(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              pxl2_cen,
     input              pxl_cen,
     input              video_en,
@@ -205,6 +205,7 @@ jtharier_road u_road(
 );
 
 jtharier_obj u_obj(
+    .clk96      ( clk96     ),
     .rst        ( rst         ),
     .clk        ( clk         ),
     .pxl_cen    ( pxl_cen     ),

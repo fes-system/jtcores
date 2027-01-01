@@ -20,7 +20,7 @@
 
 module jtharier_obj(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              pxl_cen,
     input              hangon,
 
@@ -136,6 +136,7 @@ jtframe_obj_buffer #(
     .ALPHAW (  4    ),
     .ALPHA  ( 32'd0 )
 ) u_buffer(
+    .clk96      ( clk96     ),
     .clk     ( clk     ),
     .LHBL    ( LHBL    ),
     .flip    ( 1'b0    ),   // handled by the hobj direction above

@@ -73,3 +73,72 @@
 +    .clk96      ( clk96     ),
      .rst        ( snd_rst                     ),
      .clk        ( clk                         ),
+--- a/jtharier_game.v
++++ b/jtharier_game.v
+@@ -269,4 +269,5 @@
+ /* verilator tracing_off */
+ jtharier_video u_video(
++    .clk96      ( clk96     ),
+     .rst         ( rst             ),
+     .clk         ( clk             ),
+--- a/jtharier_video.v
++++ b/jtharier_video.v
+@@ -5,5 +5,5 @@
+ module jtharier_video(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl2_cen,
+     input              pxl_cen,
+@@ -206,4 +206,5 @@
+ 
+ jtharier_obj u_obj(
++    .clk96      ( clk96     ),
+     .rst        ( rst         ),
+     .clk        ( clk         ),
+--- a/jtharier_obj.v
++++ b/jtharier_obj.v
+@@ -21,5 +21,5 @@
+ module jtharier_obj(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl_cen,
+     input              hangon,
+@@ -137,4 +137,5 @@
+     .ALPHA  ( 32'd0 )
+ ) u_buffer(
++    .clk96      ( clk96     ),
+     .clk     ( clk     ),
+     .LHBL    ( LHBL    ),
+--- a/jtframe_obj_buffer.v
++++ b/jtframe_obj_buffer.v
+@@ -35,4 +35,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -108,7 +109,7 @@
+ end
+ 
+-jtframe_dual_ram #(.AW(AW+1),.DW(EW)) u_line(
+-    .clk0   ( clk           ),
+-    .clk1   ( clk           ),
++fes_s16b_ram #(.AW(AW+1),.DW(EW),.LANES(1)) u_line(
++    .clk96  ( clk96     ),
++    .clk    ( clk       ),
+     // Port 0
+     .data0  (wr_data[EW-1:0]),
+@@ -197,4 +198,5 @@
+ )(
+     input   clk,
++    input   clk96,
+     input   LHBL,
+     input   flip,
+@@ -220,4 +222,5 @@
+     .KEEP_OLD   ( KEEP_OLD    )
+ ) u_buffer(
++    .clk96      ( clk96       ),
+     .clk        ( clk         ),
+     .LHBL       ( LHBL        ),

@@ -268,6 +268,7 @@ jtharier_sound u_snd(
 );
 /* verilator tracing_off */
 jtharier_video u_video(
+    .clk96      ( clk96     ),
     .rst         ( rst             ),
     .clk         ( clk             ),
     .pxl2_cen    ( pxl2_cen        ),
