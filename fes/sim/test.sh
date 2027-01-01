@@ -8,7 +8,7 @@ printf 'owner: FES JTFRAME / transfer simulation\npurpose: Verilator build\nexpi
 echo "Transfer simulation in $work"
 # CPS-1.5 uses the CPS-1 video engine with its own graphics banking table.
 cmp "$jt/cores/cps15/hdl/mappers.inc" "$jt/fes/ports/mister.jtcps15/mappers.inc"
-for n in cps1 cps15 cps2 s16 s16b s18; do
+for n in cps1 cps15 cps2 s16 s16b s18 outrun harier; do
     cd "$jt/fes/ports/mister.jt$n"
     obj="$work/$n"
     mkdir "$obj"
@@ -20,7 +20,7 @@ done
 
 # All exports carry the same CPU RTL. Check the actual synthesis ROM once.
 for file in fx68k.sv nanorom.mem; do
-    for n in cps15 cps2 s16 s16b s18; do
+    for n in cps15 cps2 s16 s16b s18 outrun harier; do
         cmp "$jt/fes/ports/mister.jtcps1/$file" "$jt/fes/ports/mister.jt$n/$file"
     done
 done
@@ -31,6 +31,19 @@ cp "$work/OWNER" "$obj/"
 verilator --binary --timing -j 4 --Mdir "$obj" --top-module nano_tb fx68k.sv "$jt/fes/sim/nano_tb.sv" \
     >"$obj/build.log" 2>&1 || { tail -30 "$obj/build.log"; exit 1; }
 timeout 30 "$obj/Vnano_tb"
+
+# The DE25 OutRun store packs 14-bit pixels differently from upstream.
+cd "$jt/fes/ports/mister.jtoutrun"
+obj="$work/packed-sprites"
+mkdir "$obj"
+cp "$work/OWNER" "$obj/"
+sed 's/module jtframe_lfbuf_bram_ctrl/module reference/' \
+    "$jt/modules/jtframe/hdl/video/jtframe_lfbuf_bram_ctrl.v" >"$obj/reference.v"
+verilator --binary --timing -j 4 -Wno-fatal --Mdir "$obj" --top-module pack_tb \
+    jtframe_ram.v jtframe_ram16.v jtframe_lfbuf_bram_ctrl.v \
+    "$obj/reference.v" "$jt/fes/sim/pack_tb.sv" \
+    >"$obj/build.log" 2>&1 || { tail -30 "$obj/build.log"; exit 1; }
+timeout 60 "$obj/Vpack_tb"
 
 bash "$jt/fes/sim/s16b_ram.sh" "$work"
 bash "$jt/fes/sim/s18_ram.sh" "$work"

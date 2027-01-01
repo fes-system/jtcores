@@ -1,0 +1,301 @@
+--- a/jtoutrun_game_sdram.v
++++ b/jtoutrun_game_sdram.v
+@@ -743,15 +743,8 @@
+ 
+ // Dual port BRAM for nvram and wram
+-jtframe_dual_ram16 #(
+-    .AW(15-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0),
+-    .SIMFILE("nvram.bin")
+-) u_bram_nvram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(14)) u_bram_nvram(
++    .clk(clk), .clk96(clk96),
+     // Port 0 - nvram
+-    .clk0   ( clk ),
+     .addr0  ( nvram_amux ),
+     .data0  ( nvram_dimx  ),
+@@ -759,5 +752,4 @@
+     .q0     ( nvram_dout ),
+     // Port 1 - wram
+-    .clk1   ( clk ),
+     .data1  ( xram_din ),
+     .addr1  ( main_addr[14:1] ),
+--- a/jtoutrun_pcm.v
++++ b/jtoutrun_pcm.v
+@@ -13,5 +13,5 @@
+ )(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              cen, // original clock was 16MHz
+ 
+@@ -94,7 +94,8 @@
+ // That register may actually be visible by
+ // the CPU, using cfg_addr=4'o17 for AW=8 seems to work fine too
+-jtframe_dual_ram #(.AW(9),.SIMHEXFILE(SIMHEXFILE)) u_ram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(9), .DW(8), .LANES(1)) u_ram(
++    .clk(clk), .clk96(clk96),
+     // Port 0: CPU
+-    .clk0   ( clk       ),
+     .data0  ( cpu_dout  ),
+     .addr0  ({1'b0,cpu_addr}),
+@@ -102,5 +103,4 @@
+     .q0     ( cpu_din   ),
+     // Port 1
+-    .clk1   ( clk       ),
+     .data1  ( cfg_din   ),
+     .addr1  ( cfg_ram_addr ),
+--- a/jtoutrun_game.v
++++ b/jtoutrun_game.v
+@@ -277,4 +277,5 @@
+ /* verilator tracing_off */
+ jtoutrun_snd u_sound(
++    .clk96      ( clk96     ),
+     .rst        ( rst48     ),
+     .clk        ( clk48     ),
+@@ -314,4 +315,5 @@
+ /* verilator tracing_on */
+ jtoutrun_video u_video(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk       ),
+--- a/jtoutrun_snd.v
++++ b/jtoutrun_snd.v
+@@ -5,5 +5,5 @@
+ module jtoutrun_snd(
+     input                rst,
+-    input                clk,
++    input                clk96, clk,
+     input                snd_rstb,
+ 
+@@ -128,4 +128,5 @@
+ 
+ jtoutrun_pcm #(.WD(16)) u_pcm(
++    .clk96      ( clk96     ),
+     .rst        ( mix_rst       ),
+     .clk        ( clk           ),
+--- a/jtoutrun_video.v
++++ b/jtoutrun_video.v
+@@ -7,5 +7,5 @@
+ )(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -324,4 +324,5 @@
+ `else
+     jtoutrun_obj #(.PXL_DLY(9'd19)) u_obj(
++        .clk96      ( clk96     ),
+         .rst       ( rst            ),
+         .clk       ( clk            ),
+@@ -380,4 +381,5 @@
+ `else
+ jtoutrun_colmix u_colmix(
++    .clk96      ( clk96     ),
+ `endif
+     .rst       ( rst            ),
+--- a/jtoutrun_obj.v
++++ b/jtoutrun_obj.v
+@@ -5,5 +5,5 @@
+ module jtoutrun_obj(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl_cen,   // pixel clock enable
+ 
+@@ -80,4 +80,5 @@
+ 
+ jtoutrun_obj_ram u_ram(
++    .clk96      ( clk96     ),
+     .rst       ( rst            ),
+     .clk       ( clk            ),
+--- a/jtoutrun_obj_ram.v
++++ b/jtoutrun_obj_ram.v
+@@ -5,5 +5,5 @@
+ module jtoutrun_obj_ram(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+ 
+     input              swap,
+@@ -40,10 +40,7 @@
+ end
+ 
+-jtframe_dual_ram16 #(
+-    .AW(11),
+-    .SIMFILE("obj.bin")
+-) u_ram(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(11)) u_ram(
++    .clk(clk), .clk96(clk96),
+ 
+     // CPU writes
+--- a/jtoutrun_colmix.v
++++ b/jtoutrun_colmix.v
+@@ -7,5 +7,5 @@
+ module jtoutrun_colmix(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -127,30 +127,14 @@
+ // end
+ 
+-jtframe_dual_nvram16 #(
+-    .AW     (13       ),
+-    .SIMFILE("pal.bin")
+-) u_ram(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
+-
+-    // CPU writes
+-    .addr0  ( cpu_addr  ),
+-    .data0  ( cpu_dout  ),
+-    .we0    ( we        ),
+-    .q0     ( cpu_din   ),
+-
+-    // Video reads
+-    .addr1a ( {1'b0, prog_we ? prog_addr[11:0] : pal_addr } ),
+-    .q1a    ( pal_out   ),
+-    // SD card dumps
+-`ifdef SIMULATION
+-    .we1b   ( 1'd0      ),
+-`else
+-    .we1b   ( prog_we   ),
+-`endif
+-    .data1  ( prog_addr[7:0]  ),
+-    .addr1b ( ioctl_addr[13:0]),
+-    .sel_b  ( ioctl_ram | prog_we ),
+-    .q1b    ( ioctl_din )
++// FES: preserve the byte-wide dump/program port alongside CPU reads.
++wire [12:0] video_addr = {1'b0, prog_we ? prog_addr[11:0] : pal_addr};
++wire [1:0] prog_mask = ioctl_addr[0] ? 2'b10 : 2'b01;
++assign ioctl_din = ioctl_addr[0] ? pal_out[15:8] : pal_out[7:0];
++fes_s16b_ram #(.AW(13)) u_ram(
++    .clk(clk), .clk96(clk96),
++    .addr0(cpu_addr), .data0(cpu_dout), .we0(we), .q0(cpu_din),
++    .addr1((ioctl_ram | prog_we) ? ioctl_addr[13:1] : video_addr),
++    .data1({2{prog_addr[7:0]}}), .we1(prog_we ? prog_mask : 2'b00),
++    .q1(pal_out)
+ );
+ 
+--- a/jtframe_emu.sv
++++ b/jtframe_emu.sv
+@@ -298,4 +298,5 @@
+ )
+ u_frame(
++    .clk96      ( clk96     ),
+     .clk_sys        ( clk_sys        ),
+     .clk_rom        ( clk_rom        ),
+--- a/jtframe_mister.sv
++++ b/jtframe_mister.sv
+@@ -11,5 +11,5 @@
+     SDRAMW                  = 23
+ )(
+-    input           clk_sys,
++    input           clk96, clk_sys,
+     input           clk_rom,
+     input           clk_pico,
+@@ -1401,4 +1401,5 @@
+     // BRAM-backed line-frame buffer, used when DDR is needed by screen rotation
+     jtframe_lfbuf_bram #(.HW(`JTFRAME_LF_HW),.VW(`JTFRAME_LF_VW)) u_lf_buf(
++        .clk96      ( clk96     ),
+         .rst        ( lfbuf_rst     ),
+         .clk        ( clk_rom       ),
+--- a/jtframe_lfbuf_bram.v
++++ b/jtframe_lfbuf_bram.v
+@@ -13,5 +13,5 @@
+ )(
+     input               rst,     // hold in reset for >150 us
+-    input               clk,
++    input               clk96, clk,
+     input               pxl_cen,
+ 
+@@ -87,4 +87,5 @@
+ 
+ jtframe_lfbuf_line #(.DW(DW),.HW(HW),.VW(VW)) u_line(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk       ),
+--- a/jtframe_lfbuf_line.v
++++ b/jtframe_lfbuf_line.v
+@@ -20,5 +20,5 @@
+ )(
+     input               rst,
+-    input               clk,
++    input               clk96, clk,
+     input               clk_ctrl,
+     input               pxl_cen,
+@@ -239,7 +239,8 @@
+ 
+ // collect input data
+-jtframe_dual_ram #(.DW(16),.AW(HW+1)) u_linein(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(HW+1), .DW(16), .LANES(1)) u_linein(
++    .clk(clk), .clk96(clk96),
+     // Write to big RAM and delete
+-    .clk0   ( clk_ctrl      ),
+     .data0  ( LFBUF_CLR     ),
+     .addr0  ( { line^fb_clr, fb_addr } ),
+@@ -247,5 +248,4 @@
+     .q0     ( fb_din        ),
+     // Get new pixels from core
+-    .clk1   ( clk           ),
+     .data1  ( { {16-DW{1'b0}}, ln_data } ),
+     .addr1  ( { line, ln_addr } ),
+--- a/jtframe_lfbuf_bram_ctrl.v
++++ b/jtframe_lfbuf_bram_ctrl.v
+@@ -61,5 +61,4 @@
+ wire   [AW-1:0] bram_addr;
+ wire   [15:0] bram_q;
+-wire   [ 1:0] bram_we_mask;
+ reg           bram_we;
+ 
+@@ -73,5 +72,4 @@
+ assign nx_req_addr = nx_rd_addr + 1'd1;
+ assign bram_wr     = ~bram_we && (!fb_keep || fb_din != LFBUF_CLR);
+-assign bram_we_mask= {2{bram_wr}};
+ assign fb_dout     = ~bram_we ? 16'd0    : bram_q;
+ assign fb_rd_bank  = fb_keep ? 1'b0 : ~frame;
+@@ -105,10 +103,25 @@
+ end
+ 
+-jtframe_ram16 #(.AW(AW)) u_ram(
+-    .clk        ( clk          ),
+-    .data       ( fb_din       ),
+-    .addr       ( bram_addr    ),
+-    .we         ( bram_we_mask ),
+-    .q          ( bram_q       )
++// FES: OutRun ties fb_keep low and writes complete 512-pixel lines
++// starting at even addresses. jtoutrun_video ties bits 15:14 low.
++// Store ten bits per pixel and pack the upper nibbles of each pair
++// into one byte. Both stores use 2048-deep M20Ks. Select the read
++// nibble with the address bit delayed by the synchronous RAM latency.
++reg [3:0] even_hi;
++reg       odd_q;
++wire [7:0] pair_q;
++always @(posedge clk) begin
++    odd_q <= bram_addr[0];
++    if (bram_wr && !bram_addr[0]) even_hi <= fb_din[13:10];
++end
++assign bram_q[15:14] = 2'b00;
++assign bram_q[13:10] = odd_q ? pair_q[7:4] : pair_q[3:0];
++jtframe_ram #(.AW(AW), .DW(10)) u_lo(
++    .clk(clk), .cen(1'b1), .addr(bram_addr),
++    .we(bram_wr), .data(fb_din[9:0]), .q(bram_q[9:0])
++);
++jtframe_ram #(.AW(AW-1), .DW(8)) u_hi(
++    .clk(clk), .cen(1'b1), .addr(bram_addr[AW-1:1]),
++    .we(bram_wr && bram_addr[0]), .data({fb_din[13:10], even_hi}), .q(pair_q)
+ );
+ 

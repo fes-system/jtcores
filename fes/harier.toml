@@ -1,0 +1,73 @@
+version = 1
+core_id = "mister.jtharier"
+project = "jtframe_emu"
+system = "arcade"
+family_id = "arcade"
+label = "Sega Space Harrier"
+description = "Sega Space Harrier hardware via Jotego’s JTFRAME. Requires matching JTHARIER MRA files and your own arcade ROM sets."
+core_class = "arcade"
+standing = "experimental"
+upstream_repo = "https://github.com/jotego/jtcores"
+mirror_branch = "master"
+credits = ["José Tejada (Jotego) and the JTCORES contributors", "Jorge Cwik (FX68K)", "Daniel Wallner (T80)"]
+interfaces = [
+    { id = "fes.mister-shell", major = 1, minor = 12 },
+    { id = "fes.arcade.rotation", major = 1, minor = 0 },
+    { id = "fes.gamepad.analog", major = 1, minor = 0 },
+]
+
+[media_profile]
+extensions = [".mra"]
+requires_media = true
+supports_saves = false
+
+[presentation]
+family_label = "Arcade"
+
+[licence]
+default = "GPL-3.0-only"
+
+[[licence.overrides]]
+path = "font0.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's debug font: modules/jtframe/bin/font0.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "logodata.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's own logo: modules/jtframe/hdl/video/logodata.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "logomap.hex"
+license = "GPL-3.0-only"
+reason = "JTFRAME's own logo: modules/jtframe/hdl/video/logomap.hex, under modules/jtframe/LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "microrom.mem"
+license = "GPL-3.0-or-later"
+reason = "The 68000 microcode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later"
+
+[[licence.overrides]]
+path = "msg0.hex"
+license = "GPL-3.0-only"
+reason = "The credits text, made by jtframe msg from cores/harier/cfg/msg, under the repository's LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "msg1.hex"
+license = "GPL-3.0-only"
+reason = "The credits text, made by jtframe msg from cores/harier/cfg/msg, under the repository's LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "msg2.hex"
+license = "GPL-3.0-only"
+reason = "The credits text, made by jtframe msg from cores/harier/cfg/msg, under the repository's LICENSE (GPL version 3)"
+
+[[licence.overrides]]
+path = "nanorom.mem"
+license = "GPL-3.0-or-later"
+reason = "The 68000 nanocode Jorge Cwik published as part of FX68K, whose fx68k.txt grants GPL version 3 or later"
+
+[[licence.overrides]]
+path = "jt8051.mem"
+license = "GPL-3.0-only"
+reason = "JT8051 control store generated from modules/jt8051/ucode under the repository LICENSE (GPL version 3)"

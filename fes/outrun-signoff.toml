@@ -1,0 +1,79 @@
+# Reset advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
+version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "outrun-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The scroll layer clears its map state and the sprite engine clears done_pend and controls the drawing counter."
+
+
+[[basis]]
+rule = "LNT-30023"
+name = "outrun-main-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "LNT-30023"
+name = "outrun-sub-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "FLP-10000"
+name = "outrun-t80-registers-high"
+minimum = 0
+count = 1
+match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '64', 2 = '0\.3', 3 = '<emu>u_game\|u_game\|u_sound\|u_cpu\|u_z80wait\|u_z80_devwait\|u_cpu\|u_cpu\|u0\|u_Regs\|RegsH_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
+qualifier = "Capacity advisory for the high bytes of the eight 16-bit registers in T80_Reg. These occupy 64 bits of one M20K."
+
+[[basis]]
+rule = "FLP-10000"
+name = "outrun-t80-registers-low"
+minimum = 0
+count = 1
+match = { 0 = 'M20K_X\d+_Y\d+_N\d+', 1 = '64', 2 = '0\.3', 3 = '<emu>u_game\|u_game\|u_sound\|u_cpu\|u_z80wait\|u_z80_devwait\|u_cpu\|u_cpu\|u0\|u_Regs\|RegsL_rtl_0\|auto_generated\|altera_syncram_impl1\|ALTERA_SYNCRAM' }
+qualifier = "Capacity advisory for the low bytes of the eight 16-bit registers in T80_Reg. These occupy 64 bits of one M20K."
+
+[[basis]]
+rule = "LNT-30010"
+name = "outrun-main-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst48_h' }
+qualifier = "jtframe_rsthold registers the reset and synchronized hold on clk48. The main CPU bus clears its VRAM select, the sub CPU resets its DTACK phase and the 8255 controls input capture."
+
+[[basis]]
+rule = "LNT-30023"
+name = "outrun-road-horizontal-sync"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_tilemap\|u_timer\|HS', 1 = '<emu>u_game\|u_game\|u_video\|u_road\|u_rom[01]\|cent\|SCLR', 3 = '<emu>u_game\|u_game\|u_video\|u_road\|st\[[0-2]\]\|SCLR' }
+qualifier = "The road ROM clears cent during horizontal sync. The line setup state advances during sync and clears outside it. Both branches use HS as synchronous data control in jtoutrun_road."
+
+[[basis]]
+rule = "TMC-20602"
+name = "outrun-main-reset-placement"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_hold\|rst48_h' }
+qualifier = "The registered clk48 reset fans out to both CPU bus controllers. This placement advisory measures the spread of timed reset loads."
+
+[[basis]]
+rule = "TMC-20602"
+name = "outrun-sub-bus-grant-placement"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_game\|u_sub\|u_dma\|cpu_BGACKn(?:~DUPLICATE)?' }
+qualifier = "jtframe_68kdma registers the sub CPU bus grant acknowledge after AS and DTACK are inactive. The register and its Quartus replica drive separated bus arbitration loads. All paths remain timed."

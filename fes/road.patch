@@ -1,0 +1,25 @@
+--- a/jtframe_mister.sv
++++ b/jtframe_mister.sv
+@@ -545,18 +545,8 @@
+ assign db15_en   = 0;
+ assign show_osd  = 0;
+-// FES: keep the extra controller buttons and map a left stick to the
+-// digital directions. Each D-pad axis takes precedence over that stick axis.
+-function automatic [15:0] arcade_pad(input [15:0] pad, input [15:0] stick);
+-    logic signed [7:0] x, y;
+-    begin
+-        x = stick[7:0];
+-        y = stick[15:8];
+-        arcade_pad = pad;
+-        if (!pad[1:0]) arcade_pad[1:0] = {x <= -8'sd64, x >= 8'sd64};
+-        if (!pad[3:2]) arcade_pad[3:2] = {y <= -8'sd64, y >= 8'sd64};
+-    end
+-endfunction
+-assign joystick1 = arcade_pad(joyusb_1, joyana_l1);
+-assign joystick2 = arcade_pad(joyusb_2, joyana_l2);
++// The cabinets consume both sticks directly. Synthesising D-pad
++// directions here would override the ADC beyond half travel.
++assign joystick1 = joyusb_1;
++assign joystick2 = joyusb_2;
+ `endif
+ 

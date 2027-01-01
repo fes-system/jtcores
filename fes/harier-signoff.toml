@@ -1,0 +1,49 @@
+# Reset advisories from the DE25 fit.
+# Match the registered driver of each net. Quartus chooses only one example
+# of each type of load in this report. All paths remain timed.
+version = 1
+
+[[basis]]
+rule = "LNT-30010"
+name = "jtframe-board-reset"
+count = 1
+match = { 0 = '<emu>u_frame\|u_board\|u_reset\|rst' }
+qualifier = "jtframe_reset holds the board in reset through the shift counter after PLL lock. This registered output clears the downloader and controls SDRAM request state."
+
+[[basis]]
+rule = "LNT-30010"
+name = "harier-game-reset"
+count = 1
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "jtframe_rsthold registers the game reset and hold request together. The sprite drawer resets its request, the main CPU resets its function code and the scroll logic uses the same reset for tile fetch state."
+
+
+[[basis]]
+rule = "LNT-30023"
+name = "harier-main-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_main\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "LNT-30023"
+name = "harier-sub-alu-row-decode"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|Ird\[14\]', 1 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR', 3 = '<emu>u_game\|u_game\|u_sub\|u_cpu\|u_cpu\|excUnit\|alu\|row\[(?:[0-9]|1[0-5])\]\|SCLR' }
+qualifier = "Bit 14 of the FX68K instruction register selects terms of the 16-bit rowDecoder result. fx68kAlu clocks cRow into row. Quartus maps zero data on either branch to synchronous clears on those row bits."
+
+[[basis]]
+rule = "TMC-20602"
+name = "harier-game-reset-placement"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_hold\|rst_h' }
+qualifier = "The registered jtframe_rsthold output fans out across the two CPUs and the video and sound blocks. The advisory describes placement distance on this game reset. All endpoints remain timed."
+
+[[basis]]
+rule = "TMC-20602"
+name = "harier-board-select-placement"
+count = 1
+minimum = 0
+match = { 0 = '<emu>u_game\|u_game\|u_header\|hangon(?:~DUPLICATE)?' }
+qualifier = "jtharier_header registers header byte zero bit three only during a header write. This board selection feeds CPU address decoding and video logic and remains constant during play. Quartus may replicate the register to serve these separated loads. All paths remain timed."

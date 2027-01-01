@@ -3,9 +3,9 @@
 `timescale 1ps/1ps
 module transfer_tb;
 `ifndef JTFRAME_SDRAM96
-    localparam int WIDTH = 320, HEADER = 32;
+    localparam int WIDTH = 320, HEADER = `JTFRAME_HEADER;
 `else
-    localparam int WIDTH = 384, HEADER = 64;
+    localparam int WIDTH = 384, HEADER = `JTFRAME_HEADER;
 `endif
     function automatic [7:0] sample(input int i);
         // Keep the entire synthetic payload below the first bank boundary.
@@ -102,8 +102,17 @@ module transfer_tb;
         user_cmd(2, 'hff0, 0);
         user_cmd(3, 'h812, 0);
         user_cmd('h1a, 0, 'h8141);
+`ifdef FES_NATIVE_STICKS
+        user_cmd('h3d, 0, 'h9367);
+        if (dut.joyana_l1 != 'h8141 || dut.joyana_r1 != 'h9367 ||
+            dut.u_frame.joystick1 != 'hff0 || dut.u_frame.joystick2 != 'h812)
+            $fatal(1, "native sticks must not force digital directions");
+        user_cmd('h1a, 0, 0);
+        user_cmd('h3d, 0, 0);
+`else
         if (dut.u_frame.joystick1 != 'hff9 || dut.u_frame.joystick2 != 'h812)
             $fatal(1, "controls %h %h",dut.u_frame.joystick1,dut.u_frame.joystick2);
+`endif
         user_cmd(2, 6, 0);
         if (dut.u_frame.joystick1 != 6) $fatal(1, "D-pad priority");
         start_file(0);
@@ -149,7 +158,7 @@ module transfer_tb;
         $display("PASS 128-byte EEPROM restore and upload");
 `endif
         raster();
-`ifdef JTFRAME_PLL6293
+`ifdef JTS16_MAIN
         // The short file only touches bank zero. A valid raster and
         // release from reset do not imply that later banks were written.
         if (dut.programmed != 4'b0001 || !dut.released || dut.panel)

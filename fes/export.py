@@ -11,7 +11,8 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-SEGA = ("s16", "s16b", "s18")
+ROAD = ("outrun", "harier")
+SEGA = ("s16", "s16b", "s18", *ROAD)
 CORES = ("cps1", "cps15", "cps2", *SEGA)
 MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255", "jt12")
 # The shell owns the framebuffer, presentation and capture. The kit sends
@@ -43,11 +44,20 @@ def macros(lines, core):
         "JTFRAME_MR_FASTIO": "0", "JTFRAME_BUTTONS": "6",
         "JTFRAME_MCLK": "96000000", "JTFRAME_HEADER": "64",
     }
-    if core in ("s16", "s16b"):
+    if core in ("s16", "s16b", *ROAD):
         expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="5", JTFRAME_MCLK="50347216",
                         JTFRAME_HEADER="32", JTFRAME_CLK24="1", JTFRAME_PLL6293="1",
                         JTFRAME_RFSH_N="11'd1", JTFRAME_RFSH_M="11'd1611")
         expected["JTFRAME_SDRAM96"] = None
+    if core in ROAD:
+        result["FES_NATIVE_STICKS"] = "1"
+        expected.update(JTFRAME_CLK24=None, JTFRAME_CLK48="1",
+                        JTFRAME_HEADER="16" if core == "outrun" else "8",
+                        JTFRAME_BUTTONS="4" if core == "outrun" else "3")
+    if core == "outrun":
+        expected["JTFRAME_LF_BUFFER"] = "1"
+        # Use JTFRAME's on-chip sprite frame buffer. The shell owns DDR.
+        result["JTFRAME_MR_LF_BRAM"] = "1"
     if core == "s18":
         expected.update(JTFRAME_180SHIFT="0", JTFRAME_BUTTONS="4", JTFRAME_MCLK="48000000",
                         JTFRAME_HEADER="32", JTFRAME_PLL6000="1", JTFRAME_SDRAM96=None,
@@ -78,11 +88,16 @@ def stabilise_jt8051_header(path):
 def project(core, scratch, jtframe, out):
     work = scratch / core
     work.mkdir()
-    if core == "s18":
+    pause_trees = {
+        "s18": "00f95038680013367b57f869da8b08b29d61d9d4",
+        "harier": "f29ef75901621cb7b1a1c409aa7a84bf46eec874",
+        "outrun": "2f767eaaa4408443b3b17221b483f4777e62bf31",
+    }
+    if core in pause_trees:
         # The pause screen embeds the version and date. Name the upstream
         # source, never the commit containing the generated screen itself.
-        if run("git", "rev-parse", "HEAD:cores/s18").strip() != "00f95038680013367b57f869da8b08b29d61d9d4":
-            raise ValueError("update the System 18 pause screen revision with the new upstream tree")
+        if run("git", "rev-parse", f"HEAD:cores/{core}").strip() != pause_trees[core]:
+            raise ValueError(f"update the {core} pause screen revision with the new upstream tree")
         env = dict(os.environ, JTFRAME_SOURCE_COMMIT="398f033a85659076a3a584b9377943dcc49328a3",
                    SOURCE_DATE_EPOCH="1798384251")
         subprocess.run([jtframe, "msg", core], cwd=work, env=env, check=True)
@@ -96,7 +111,7 @@ def project(core, scratch, jtframe, out):
     shutil.copyfile(ROOT / "LICENSE", out / "LICENSE")
     shutil.copytree(FES / "sdram/rtl", out / "rtl")
     (out / "fes").mkdir()
-    memory = "s16b-sdram.toml" if core in ("s16", "s16b") else "sdram/sdram.toml"
+    memory = "s16b-sdram.toml" if core in ("s16", "s16b", *ROAD) else "sdram/sdram.toml"
     if core == "s18":
         memory = "s18-sdram.toml"
     shutil.copyfile(FES / memory, out / "fes/sdram.toml")
@@ -129,6 +144,9 @@ def project(core, scratch, jtframe, out):
             if patched.exists():
                 src = patched
         paths.append(src)
+    if core == "outrun":
+        paths = [src for src in paths if src.name not in ("jtframe_lfbuf_ddr.v", "jtframe_lfbuf_ddr_ctrl.v")]
+        paths += [JT / "hdl/video" / f for f in ("jtframe_lfbuf_bram.v", "jtframe_lfbuf_bram_ctrl.v")]
     paths += [JT / "hdl/inc" / f for f in ("jtframe_common_ports.inc", "jtframe_mem_ports.inc",
               "jtframe_game_ports.inc", "jtframe_game_instance.v", "jtframe_debug.vh")]
     paths += [work / "mem_ports.inc", JT / "bin/font0.hex", JT / "hdl/video/logodata.hex",
@@ -137,6 +155,7 @@ def project(core, scratch, jtframe, out):
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
     if core in SEGA:
         paths = [src for src in paths if src.name not in ("turbo.vh", "pal_lut.hex")]
+    if core in SEGA and core != "outrun":
         # JTFRAME emits the controller store as a binary text file with
         # a .uc suffix. Use the shell's supported memory-file extension.
         (work / "jt8051.uc").rename(work / "jt8051.mem")
@@ -145,8 +164,12 @@ def project(core, scratch, jtframe, out):
         ctrl.write_text(ctrl.read_text().replace('"jt8051.uc"', '"jt8051.mem"'))
         params = work / "jt8051_param.vh"
         stabilise_jt8051_header(params)
+        paths += [ctrl, work / "jt8051.mem", params]
+    if core in SEGA:
+        paths.append(FES / "s16b-ram.v")
+    if core in ("s16", "s16b", "s18"):
         fir = "fir_192k_13k.hex" if core == "s18" else "fir_192k_4k.hex"
-        paths += [FES / "s16b-ram.v", ctrl, work / "jt8051.mem", params, work / fir]
+        paths.append(work / fir)
         if core != "s18":
             paths.append(FES / "s16b-readback.v")
     if core == "cps15":
@@ -167,10 +190,17 @@ def project(core, scratch, jtframe, out):
         common = (FES / "sega.patch").read_bytes()
         if core != "s18":
             common = common.replace(b"48 or 50.347 MHz", b"50.347 MHz")
+        if core in ROAD:
+            # Only the SDRAM controller is shared. These boards have
+            # their own sprite engines and different work RAM layouts.
+            common = common.split(b"--- a/jts16b_game_sdram.v", 1)[0]
         common = common.replace(b"jts16b_game_sdram", f"jt{core}_game_sdram".encode())
         shared = work / "sega.patch"
         shared.write_bytes(common)
         run("patch", "--binary", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", shared, cwd=out)
+    if core in ROAD:
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "road.patch", cwd=out)
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / f"{core}.patch", cwd=out)
     if core == "s18":
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s18.patch", cwd=out)
     if core in ("s16", "s16b"):
@@ -211,7 +241,7 @@ def main():
         jtframe = scratch / "jtframe"
         run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
-        run(jtframe, "mra", "cps1", "cps15", "cps2", "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
+        run(jtframe, "mra", "cps1", "cps15", "cps2", "harier", "--skipROM", "--skipMRA", "--skipPocket", "--nodbg",
             "--path", scratch)
         for patch in ("target.patch", "sdram/de25.patch", "sprites.patch", "audio.patch"):
             for name in re.findall(r"^--- a/(.+)$", (FES / patch).read_text(), re.M):
