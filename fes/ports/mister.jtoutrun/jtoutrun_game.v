@@ -276,6 +276,7 @@ jtoutrun_sub u_sub(
 `endif
 /* verilator tracing_off */
 jtoutrun_snd u_sound(
+    .clk96      ( clk96     ),
     .rst        ( rst48     ),
     .clk        ( clk48     ),
     .snd_rstb   ( snd_rstb  ),
@@ -313,6 +314,7 @@ jtoutrun_snd u_sound(
 );
 /* verilator tracing_on */
 jtoutrun_video u_video(
+    .clk96      ( clk96     ),
     .rst        ( rst       ),
     .clk        ( clk       ),
     .pxl2_cen   ( pxl2_cen  ),

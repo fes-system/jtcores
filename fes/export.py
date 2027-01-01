@@ -165,9 +165,11 @@ def project(core, scratch, jtframe, out):
         params = work / "jt8051_param.vh"
         stabilise_jt8051_header(params)
         paths += [ctrl, work / "jt8051.mem", params]
+    if core in SEGA:
+        paths.append(FES / "s16b-ram.v")
     if core in ("s16", "s16b", "s18"):
         fir = "fir_192k_13k.hex" if core == "s18" else "fir_192k_4k.hex"
-        paths += [FES / "s16b-ram.v", work / fir]
+        paths.append(work / fir)
         if core != "s18":
             paths.append(FES / "s16b-readback.v")
     if core == "cps15":
@@ -198,6 +200,7 @@ def project(core, scratch, jtframe, out):
         run("patch", "--binary", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", shared, cwd=out)
     if core in ROAD:
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "road.patch", cwd=out)
+        run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / f"{core}.patch", cwd=out)
     if core == "s18":
         run("patch", "--binary", "--batch", "--fuzz=0", "-p1", "-i", FES / "s18.patch", cwd=out)
     if core in ("s16", "s16b"):

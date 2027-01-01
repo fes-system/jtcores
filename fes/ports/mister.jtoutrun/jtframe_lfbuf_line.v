@@ -19,7 +19,7 @@ module jtframe_lfbuf_line #(parameter
     FW      =   8
 )(
     input               rst,
-    input               clk,
+    input               clk96, clk,
     input               clk_ctrl,
     input               pxl_cen,
     // video status
@@ -238,15 +238,15 @@ end
 localparam [15:0] LFBUF_CLR = `ifndef JTFRAME_LFBUF_CLR 0 `else `JTFRAME_LFBUF_CLR `endif ;
 
 // collect input data
-jtframe_dual_ram #(.DW(16),.AW(HW+1)) u_linein(
+// FES: use both phases of the DE25 RAM clock for mixed-port reads.
+fes_s16b_ram #(.AW(HW+1), .DW(16), .LANES(1)) u_linein(
+    .clk(clk), .clk96(clk96),
     // Write to big RAM and delete
-    .clk0   ( clk_ctrl      ),
     .data0  ( LFBUF_CLR     ),
     .addr0  ( { line^fb_clr, fb_addr } ),
     .we0    ( fb_clr        ),
     .q0     ( fb_din        ),
     // Get new pixels from core
-    .clk1   ( clk           ),
     .data1  ( { {16-DW{1'b0}}, ln_data } ),
     .addr1  ( { line, ln_addr } ),
     .we1    ( ln_we         ), // the core should not send transparent pixels

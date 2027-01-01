@@ -12,7 +12,7 @@ module jtframe_lfbuf_bram #(parameter
     FW      =   8
 )(
     input               rst,     // hold in reset for >150 us
-    input               clk,
+    input               clk96, clk,
     input               pxl_cen,
 
     // video status
@@ -86,6 +86,7 @@ jtframe_lfbuf_bram_ctrl #(.HW(HW),.VW(VW),.BRAM_HW(BRAM_HW)) u_ctrl (
 );
 
 jtframe_lfbuf_line #(.DW(DW),.HW(HW),.VW(VW)) u_line(
+    .clk96      ( clk96     ),
     .rst        ( rst       ),
     .clk        ( clk       ),
     .clk_ctrl   ( clk       ),

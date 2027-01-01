@@ -297,6 +297,7 @@ jtframe_mister #(
     .VIDEO_HEIGHT   (`JTFRAME_HEIGHT )
 )
 u_frame(
+    .clk96      ( clk96     ),
     .clk_sys        ( clk_sys        ),
     .clk_rom        ( clk_rom        ),
     .clk_pico       ( clk_pico       ),

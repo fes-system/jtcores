@@ -5,7 +5,7 @@
 module jtharier_sound(
     input                rst,
     input                snd_rstn, // PPI0 port B bit 5, held low by the 68000
-    input                clk,
+    input                clk96, clk,
     input                ym2151,   // Enduro Racer sound-board selection
 
     input                cen_fm,    // 4 MHz, YM2203 (sheet D-2/3, pin 38 OM from 4M)
@@ -159,6 +159,7 @@ jt51 u_jt51(
 // compatible. Otherwise, it would clip the sound.
 // 256 cen per sample: 16M -> 62.5 kHz (discrete), 8M -> 31.25 kHz (315-5218)
 jtoutrun_pcm #(.WD(16)) u_pcm(
+    .clk96      ( clk96     ),
     .rst        ( snd_rst                     ),
     .clk        ( clk                         ),
     .cen        ( ym2151 ? cen_pcm8 : cen_pcm ),

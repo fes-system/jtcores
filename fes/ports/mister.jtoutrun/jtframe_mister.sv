@@ -10,7 +10,7 @@ module jtframe_mister #(parameter
     VIDEO_HEIGHT            = 224,
     SDRAMW                  = 23
 )(
-    input           clk_sys,
+    input           clk96, clk_sys,
     input           clk_rom,
     input           clk_pico,
     input           pll_locked,
@@ -1400,6 +1400,7 @@ wire rot_clk;
 `else
     // BRAM-backed line-frame buffer, used when DDR is needed by screen rotation
     jtframe_lfbuf_bram #(.HW(`JTFRAME_LF_HW),.VW(`JTFRAME_LF_VW)) u_lf_buf(
+        .clk96      ( clk96     ),
         .rst        ( lfbuf_rst     ),
         .clk        ( clk_rom       ),
         .pxl_cen    ( pxl1_cen      ),

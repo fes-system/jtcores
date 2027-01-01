@@ -6,7 +6,7 @@
 
 module jtoutrun_colmix(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              pxl2_cen,  // pixel clock enable (2x)
     input              pxl_cen,   // pixel clock enable
 
@@ -126,32 +126,16 @@ end
 //     if( LVBLl && !LVBL ) blink <= blink+2'd1;
 // end
 
-jtframe_dual_nvram16 #(
-    .AW     (13       ),
-    .SIMFILE("pal.bin")
-) u_ram(
-    .clk0   ( clk       ),
-    .clk1   ( clk       ),
-
-    // CPU writes
-    .addr0  ( cpu_addr  ),
-    .data0  ( cpu_dout  ),
-    .we0    ( we        ),
-    .q0     ( cpu_din   ),
-
-    // Video reads
-    .addr1a ( {1'b0, prog_we ? prog_addr[11:0] : pal_addr } ),
-    .q1a    ( pal_out   ),
-    // SD card dumps
-`ifdef SIMULATION
-    .we1b   ( 1'd0      ),
-`else
-    .we1b   ( prog_we   ),
-`endif
-    .data1  ( prog_addr[7:0]  ),
-    .addr1b ( ioctl_addr[13:0]),
-    .sel_b  ( ioctl_ram | prog_we ),
-    .q1b    ( ioctl_din )
+// FES: preserve the byte-wide dump/program port alongside CPU reads.
+wire [12:0] video_addr = {1'b0, prog_we ? prog_addr[11:0] : pal_addr};
+wire [1:0] prog_mask = ioctl_addr[0] ? 2'b10 : 2'b01;
+assign ioctl_din = ioctl_addr[0] ? pal_out[15:8] : pal_out[7:0];
+fes_s16b_ram #(.AW(13)) u_ram(
+    .clk(clk), .clk96(clk96),
+    .addr0(cpu_addr), .data0(cpu_dout), .we0(we), .q0(cpu_din),
+    .addr1((ioctl_ram | prog_we) ? ioctl_addr[13:1] : video_addr),
+    .data1({2{prog_addr[7:0]}}), .we1(prog_we ? prog_mask : 2'b00),
+    .q1(pal_out)
 );
 
 jtframe_blank #(.DLY(3),.DW(15)) u_blank(

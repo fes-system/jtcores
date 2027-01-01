@@ -771,22 +771,15 @@ jtframe_ram16 #(
 );
 
 // Dual port BRAM for subram and subsh
-jtframe_dual_ram16 #(
-    .AW(14-1),
-    .LATCH0_IN(0),
-    .LATCH0_OUT(0),
-    .LATCH1_IN(0),
-    .LATCH1_OUT(0),
-    .ENDIAN(0)
-) u_bram_subram(
+// FES: use both phases of the DE25 RAM clock for mixed-port reads.
+fes_s16b_ram #(.AW(13)) u_bram_subram(
+    .clk(clk), .clk96(clk96),
     // Port 0 - subram
-    .clk0   ( clk ),
     .addr0  ( main_addr[13:1] ),
     .data0  ( main_dout  ),
     .we0    (  subram_we ), 
     .q0     ( subram_dout ),
     // Port 1 - subsh
-    .clk1   ( clk ),
     .data1  ( sub_cpu_dout ),
     .addr1  ( subrom_addr[13:1] ),
     .we1    ( subsh_we  ),

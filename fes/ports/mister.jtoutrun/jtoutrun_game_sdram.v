@@ -742,23 +742,15 @@ jtframe_bram_rom #(
 
 
 // Dual port BRAM for nvram and wram
-jtframe_dual_ram16 #(
-    .AW(15-1),
-    .LATCH0_IN(0),
-    .LATCH0_OUT(0),
-    .LATCH1_IN(0),
-    .LATCH1_OUT(0),
-    .ENDIAN(0),
-    .SIMFILE("nvram.bin")
-) u_bram_nvram(
+// FES: use both phases of the DE25 RAM clock for mixed-port reads.
+fes_s16b_ram #(.AW(14)) u_bram_nvram(
+    .clk(clk), .clk96(clk96),
     // Port 0 - nvram
-    .clk0   ( clk ),
     .addr0  ( nvram_amux ),
     .data0  ( nvram_dimx  ),
     .we0    (  nvram_wemx ), 
     .q0     ( nvram_dout ),
     // Port 1 - wram
-    .clk1   ( clk ),
     .data1  ( xram_din ),
     .addr1  ( main_addr[14:1] ),
     .we1    ( wram_we  ),

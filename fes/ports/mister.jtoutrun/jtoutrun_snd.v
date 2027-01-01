@@ -4,7 +4,7 @@
 
 module jtoutrun_snd(
     input                rst,
-    input                clk,
+    input                clk96, clk,
     input                snd_rstb,
 
     input                cen_fm,    // 4MHz
@@ -127,6 +127,7 @@ jt51 u_jt51(
 );
 
 jtoutrun_pcm #(.WD(16)) u_pcm(
+    .clk96      ( clk96     ),
     .rst        ( mix_rst       ),
     .clk        ( clk           ),
     .cen        ( cen_pcm       ),

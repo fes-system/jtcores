@@ -1,0 +1,75 @@
+--- a/jtharier_game_sdram.v
++++ b/jtharier_game_sdram.v
+@@ -772,14 +772,8 @@
+ 
+ // Dual port BRAM for subram and subsh
+-jtframe_dual_ram16 #(
+-    .AW(14-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0)
+-) u_bram_subram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(13)) u_bram_subram(
++    .clk(clk), .clk96(clk96),
+     // Port 0 - subram
+-    .clk0   ( clk ),
+     .addr0  ( main_addr[13:1] ),
+     .data0  ( main_dout  ),
+@@ -787,5 +781,4 @@
+     .q0     ( subram_dout ),
+     // Port 1 - subsh
+-    .clk1   ( clk ),
+     .data1  ( sub_cpu_dout ),
+     .addr1  ( subrom_addr[13:1] ),
+--- a/jtoutrun_pcm.v
++++ b/jtoutrun_pcm.v
+@@ -13,5 +13,5 @@
+ )(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              cen, // original clock was 16MHz
+ 
+@@ -94,7 +94,8 @@
+ // That register may actually be visible by
+ // the CPU, using cfg_addr=4'o17 for AW=8 seems to work fine too
+-jtframe_dual_ram #(.AW(9),.SIMHEXFILE(SIMHEXFILE)) u_ram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(9), .DW(8), .LANES(1)) u_ram(
++    .clk(clk), .clk96(clk96),
+     // Port 0: CPU
+-    .clk0   ( clk       ),
+     .data0  ( cpu_dout  ),
+     .addr0  ({1'b0,cpu_addr}),
+@@ -102,5 +103,4 @@
+     .q0     ( cpu_din   ),
+     // Port 1
+-    .clk1   ( clk       ),
+     .data1  ( cfg_din   ),
+     .addr1  ( cfg_ram_addr ),
+--- a/jtharier_game.v
++++ b/jtharier_game.v
+@@ -235,4 +235,5 @@
+ // Sound board 834-5799. cen_pcm is 16 MHz, not 8 -- see the module header.
+ jtharier_sound u_snd(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .snd_rstn   ( snd_rstn  ),
+--- a/jtharier_sound.v
++++ b/jtharier_sound.v
+@@ -6,5 +6,5 @@
+     input                rst,
+     input                snd_rstn, // PPI0 port B bit 5, held low by the 68000
+-    input                clk,
++    input                clk96, clk,
+     input                ym2151,   // Enduro Racer sound-board selection
+ 
+@@ -160,4 +160,5 @@
+ // 256 cen per sample: 16M -> 62.5 kHz (discrete), 8M -> 31.25 kHz (315-5218)
+ jtoutrun_pcm #(.WD(16)) u_pcm(
++    .clk96      ( clk96     ),
+     .rst        ( snd_rst                     ),
+     .clk        ( clk                         ),

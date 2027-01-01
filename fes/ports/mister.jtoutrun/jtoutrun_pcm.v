@@ -12,7 +12,7 @@ module jtoutrun_pcm #(parameter
     SIMHEXFILE= ""
 )(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              cen, // original clock was 16MHz
 
     input        [7:0] debug_bus,
@@ -93,15 +93,15 @@ end
 // access too.
 // That register may actually be visible by
 // the CPU, using cfg_addr=4'o17 for AW=8 seems to work fine too
-jtframe_dual_ram #(.AW(9),.SIMHEXFILE(SIMHEXFILE)) u_ram(
+// FES: use both phases of the DE25 RAM clock for mixed-port reads.
+fes_s16b_ram #(.AW(9), .DW(8), .LANES(1)) u_ram(
+    .clk(clk), .clk96(clk96),
     // Port 0: CPU
-    .clk0   ( clk       ),
     .data0  ( cpu_dout  ),
     .addr0  ({1'b0,cpu_addr}),
     .we0    ( we        ),
     .q0     ( cpu_din   ),
     // Port 1
-    .clk1   ( clk       ),
     .data1  ( cfg_din   ),
     .addr1  ( cfg_ram_addr ),
     .we1    ( cfg_ram_we   ),

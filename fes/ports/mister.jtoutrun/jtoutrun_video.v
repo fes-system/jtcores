@@ -6,7 +6,7 @@ module jtoutrun_video #(
     parameter CW = `JTFRAME_COLORW
 )(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              pxl2_cen,  // pixel clock enable (2x)
     input              pxl_cen,   // pixel clock enable
 
@@ -323,6 +323,7 @@ jts16_tilemap #(.MODEL(1),.SCR2_DLY(10'd10)) u_tilemap(
     assign obj_dump=0;
 `else
     jtoutrun_obj #(.PXL_DLY(9'd19)) u_obj(
+        .clk96      ( clk96     ),
         .rst       ( rst            ),
         .clk       ( clk            ),
         .pxl_cen   ( pxl_cen        ),
@@ -379,6 +380,7 @@ jts16_tilemap #(.MODEL(1),.SCR2_DLY(10'd10)) u_tilemap(
 jtshanon_colmix u_colmix(
 `else
 jtoutrun_colmix u_colmix(
+    .clk96      ( clk96     ),
 `endif
     .rst       ( rst            ),
     .clk       ( clk            ),

@@ -4,7 +4,7 @@
 
 module jtoutrun_obj(
     input              rst,
-    input              clk,
+    input              clk96, clk,
     input              pxl_cen,   // pixel clock enable
 
     input              obj_swap,
@@ -79,6 +79,7 @@ always @(posedge clk) begin
 end
 
 jtoutrun_obj_ram u_ram(
+    .clk96      ( clk96     ),
     .rst       ( rst            ),
     .clk       ( clk            ),
     .swap      ( obj_swap       ),

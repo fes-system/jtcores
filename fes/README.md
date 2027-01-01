@@ -1,4 +1,4 @@
-# Capcom CPS and Sega System 16A, 16B and 18 on the FES DE25
+# Capcom CPS and Sega arcade boards on the FES DE25
 
 These experimental projects use JTFRAME's MiSTer target, the upstream game
 RTL and its memory and sound generators. No project includes game media.
@@ -14,10 +14,21 @@ core and reads the controller labels and settings from the MRA.
 | JTS16 | `mister.jts16` | YM2151 and 7751 PCM |
 | JTS16B | `mister.jts16b` | YM2151 and uPD7759 |
 | JTS18 | `mister.jts18` | Dual JT12 and PCM |
+| JTOUTRUN | `mister.jtoutrun` | YM2151 and Sega PCM |
+| JTHARIER | `mister.jtharier` | YM2203 or YM2151 and Sega PCM |
 
 CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
 Provide the QSound data named by the MRA for games that require it.
+
+## OutRun and Space Harrier controls
+
+In OutRun, steer with the left stick or D-pad. Push the right stick up
+to accelerate or down to brake. Buttons 1 and 2 give full throttle and
+braking. Button 3 toggles between low and high gear.
+
+Space Harrier uses the left stick for flight and button 1 to fire.
+Keep the single R in JTHARIER when selecting an MRA.
 
 ## System 16A and 16B board status
 
@@ -73,13 +84,13 @@ bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh all six exports. Review any obsolete file reported
+Omit `--check` to refresh all eight exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
 avoids running a fork's build scripts or following symlinks on the farm.
 The licence record includes the headers, initialisation files and generated
-HDL. The six submodules and the parent carry GPL version 3 licence texts.
+HDL. The listed submodules and the parent carry GPL version 3 licence texts.
 
 ## Adapter
 
@@ -87,7 +98,7 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   `hps_io`. Status bit 0 holds the game in reset during file transfers.
   The downloader remains active. A byte in transit and an outstanding
   SDRAM write both stall the next host word, including during refresh.
-  The shell receives the native 384 × 224 (CPS) or 320 × 224 (System 16A, 16B and 18) image with the original sync
+  The shell receives the native 384 × 224 (CPS) or 320 × 224 (Sega) image with the original sync
   timing. Its CPU HDMI presenter handles scaling and MRA rotation. The shell reports
   signed stereo audio. The alternate DDR address loader and DB15 are unused.
 * `sdram/de25.patch` gives the board independent byte masks, CAS 3,
@@ -103,6 +114,13 @@ HDL. The six submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
+* OutRun and Space Harrier each use two FX68K instances and the
+  50.347 MHz System 16 clock plan. They share its SDRAM arbitration and
+  refresh schedule. OutRun uses JTFRAME’s BRAM line-frame buffer for
+  sprites, leaving DDR to the shell. The Space Harrier header decoder
+  comes from the same upstream board description as the MRA generator.
+  `road.patch` passes the physical D-pad and signed stick axes separately
+  so the digital overrides in the cabinet logic only see real button presses.
 * System 18 combines a VDP with the System 16 video layers. It runs the
   controller at 48 MHz, with a 96 MHz RAM clock and a 24 MHz auxiliary
   clock. The same 50 MHz reference drives all outputs of one PLL. Pin

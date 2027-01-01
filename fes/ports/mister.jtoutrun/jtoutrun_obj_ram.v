@@ -4,7 +4,7 @@
 
 module jtoutrun_obj_ram(
     input              rst,
-    input              clk,
+    input              clk96, clk,
 
     input              swap,
     // CPU interface
@@ -39,12 +39,9 @@ always @(posedge clk, posedge rst) begin
     end
 end
 
-jtframe_dual_ram16 #(
-    .AW(11),
-    .SIMFILE("obj.bin")
-) u_ram(
-    .clk0   ( clk       ),
-    .clk1   ( clk       ),
+// FES: use both phases of the DE25 RAM clock for mixed-port reads.
+fes_s16b_ram #(.AW(11)) u_ram(
+    .clk(clk), .clk96(clk96),
 
     // CPU writes
     .addr0  ( { half, cpu_addr } ),
