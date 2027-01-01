@@ -221,12 +221,31 @@
 +    input               clk96, clk,
      input               pxl_cen,
  
-@@ -87,4 +87,5 @@
+@@ -51,5 +51,5 @@
+ `endif
+ 
+-wire          frame, fb_blank, fb_clr, fb_done, line, scr_we;
++wire          frame, fb_blank, fb_clr, fb_done, line, draw_line, scr_we;
+ wire [HW-1:0] fb_addr, rd_addr;
+ wire [  15:0] fb_din, fb_dout;
+@@ -80,4 +80,5 @@
+     // during h blank
+     .line       ( line      ),
++    .draw_line  ( draw_line ),
+     .scr_we     ( scr_we    ),
+ 
+@@ -87,4 +88,5 @@
  
  jtframe_lfbuf_line #(.DW(DW),.HW(HW),.VW(VW)) u_line(
 +    .clk96      ( clk96     ),
      .rst        ( rst       ),
      .clk        ( clk       ),
+@@ -129,4 +131,5 @@
+     // during h blank
+     .line       ( line      ),
++    .draw_line  ( draw_line ),
+     .scr_we     ( scr_we    )
+ );
 --- a/jtframe_lfbuf_line.v
 +++ b/jtframe_lfbuf_line.v
 @@ -20,5 +20,5 @@
@@ -236,6 +255,13 @@
 +    input               clk96, clk,
      input               clk_ctrl,
      input               pxl_cen,
+@@ -57,5 +57,5 @@
+     // during h blank
+     input      [  15:0] fb_dout,
+-    input               line,
++    input               line, draw_line,
+     input               scr_we
+ );
 @@ -239,7 +239,8 @@
  
  // collect input data
@@ -247,27 +273,43 @@
 -    .clk0   ( clk_ctrl      ),
      .data0  ( LFBUF_CLR     ),
      .addr0  ( { line^fb_clr, fb_addr } ),
-@@ -247,5 +248,4 @@
+@@ -247,7 +248,6 @@
      .q0     ( fb_din        ),
      // Get new pixels from core
 -    .clk1   ( clk           ),
      .data1  ( { {16-DW{1'b0}}, ln_data } ),
-     .addr1  ( { line, ln_addr } ),
+-    .addr1  ( { line, ln_addr } ),
++    .addr1  ( { draw_line, ln_addr } ),
+     .we1    ( ln_we         ), // the core should not send transparent pixels
+     .q1     ( linein_pxl    )
 --- a/jtframe_lfbuf_bram_ctrl.v
 +++ b/jtframe_lfbuf_bram_ctrl.v
-@@ -61,5 +61,4 @@
+@@ -32,4 +32,5 @@
+     output reg [HW-1:0] rd_addr,
+     output reg          line,
++    output              draw_line,
+     output reg          scr_we,
+ 
+@@ -61,5 +62,4 @@
  wire   [AW-1:0] bram_addr;
  wire   [15:0] bram_q;
 -wire   [ 1:0] bram_we_mask;
  reg           bram_we;
  
-@@ -73,5 +72,4 @@
+@@ -69,9 +69,11 @@
+ assign rd_over     = &rd_addr[BRAM_HW-1:0];
+ assign wr_over     = &wr_addr[BRAM_HW-1:0];
++// The copy owns line until the last write. The sprite engine can
++// draw into the other, already cleared bank throughout that copy.
++assign draw_line   = line ^ ~bram_we;
+ assign bram_addr   = act_addr;
+ assign nx_rd_addr  = rd_addr + 1'd1;
  assign nx_req_addr = nx_rd_addr + 1'd1;
  assign bram_wr     = ~bram_we && (!fb_keep || fb_din != LFBUF_CLR);
 -assign bram_we_mask= {2{bram_wr}};
  assign fb_dout     = ~bram_we ? 16'd0    : bram_q;
  assign fb_rd_bank  = fb_keep ? 1'b0 : ~frame;
-@@ -105,10 +103,25 @@
+@@ -105,10 +107,25 @@
  end
  
 -jtframe_ram16 #(.AW(AW)) u_ram(
@@ -299,7 +341,7 @@
 +    .we(bram_wr && bram_addr[0]), .data({fb_din[13:10], even_hi}), .q(pair_q)
  );
  
-@@ -183,5 +196,8 @@
+@@ -183,5 +200,11 @@
                      fb_done  <= 1;
                      do_wr    <= 0;
 -                end else if( do_wr && hcnt<hlim && lhbl ) begin // do not start too late so it doesn't run over H blanking
@@ -307,5 +349,14 @@
 +                // clocks. Keep the request pending until the old bank is
 +                // clear. Both operations share fb_addr. Reads can overlap.
 +                end else if( do_wr && !fb_clr && hcnt<hlim && lhbl ) begin
++                    // Release the scanner now. wr_v is captured in
++                    // act_addr, so the next request can queue during WRITE.
++                    fb_done  <= 1;
                      fb_addr  <= 1;
                      wr_addr  <= 0;
+@@ -217,5 +240,4 @@
+                     fb_addr  <= 0;
+                     line     <= ~line;
+-                    fb_done  <= 1;
+                     fb_clr   <= 1;
+                     st       <= IDLE;

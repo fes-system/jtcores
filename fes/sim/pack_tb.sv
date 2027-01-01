@@ -10,6 +10,7 @@ module pack_tb;
     bit [7:0] st_addr;
     wire [15:0] qa,qb;
     wire [8:0] wa,wb,ra,rb;
+    wire draw_line;
     wire ca,cb,da,db,la,lb,sa,sb;
     wire [7:0] ta,tb;
     reference original(.fb_addr(wa),.rd_addr(ra),.fb_dout(qa),.fb_clr(ca),.fb_done(da),.line(la),.scr_we(sa),.st_dout(ta),.*);
@@ -17,8 +18,18 @@ module pack_tb;
     always #1 clk=~clk;
     bit seen[0:262143], read_back[0:262143];
     int written, checked;
+    // The exported scanner is released at the first write, upstream
+    // releases it one complete line later. Check both edges and status.
+    bit [511:0] releases;
+    bit status_release;
     always @(posedge clk) if (!rst) begin
-        if ({wa,ra,qa,ca,da,la,sa,ta} !== {wb,rb,qb,cb,db,lb,sb,tb}) $fatal(1,"output mismatch");
+        releases <= {releases[510:0],db};
+        if (da !== releases[511] || db !== (original.bram_wr && original.wr_addr==0))
+            $fatal(1,"scanner release mismatch");
+        if (draw_line !== (la ^ original.bram_wr)) $fatal(1,"draw bank mismatch");
+        status_release <= st_addr[3:0]==1 && (da != db);
+        if ({wa,ra,qa,ca,la,sa,ta} !== {wb,rb,qb,cb,lb,sb,tb ^ {3'b0,status_release,4'b0}})
+            $fatal(1,"output mismatch");
         if (original.bram_wr && !seen[original.bram_addr]) begin
             written++;
             seen[original.bram_addr]=1;

@@ -119,8 +119,11 @@ HDL. The listed submodules and the parent carry GPL version 3 licence texts.
   refresh schedule. OutRun uses JTFRAME’s BRAM line-frame buffer for
   sprites, leaving DDR to the shell. It stores all 14 sprite bits in
   a 10-bit bank plus one byte per adjacent pair for the upper nibbles.
-  The packed sprite test compares every address
-  in both 512 × 256 frames against the original controller.
+  The scanner draws into the free bank as soon as the preceding line
+  starts copying. A new copy waits for both the transfer and its erase
+  to finish. The packed sprite test compares every address in both
+  512 × 256 frames against the original controller. The line test checks
+  short requests during copying and a 224-line synthetic load.
   The Space Harrier header decoder
   comes from the same upstream board description as the MRA generator.
   `road.patch` passes the physical D-pad and signed stick axes separately
