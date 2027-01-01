@@ -75,5 +75,5 @@ rule = "TMC-20602"
 name = "outrun-sub-bus-grant-placement"
 count = 1
 minimum = 0
-match = { 0 = '<emu>u_game\|u_game\|u_sub\|u_dma\|cpu_BGACKn' }
-qualifier = "jtframe_68kdma registers the sub CPU bus grant acknowledge after AS and DTACK are inactive. The placement advisory measures the spread of bus arbitration control loads. All paths remain timed."
+match = { 0 = '<emu>u_game\|u_game\|u_sub\|u_dma\|cpu_BGACKn(?:~DUPLICATE)?' }
+qualifier = "jtframe_68kdma registers the sub CPU bus grant acknowledge after AS and DTACK are inactive. The register and its Quartus replica drive separated bus arbitration loads. All paths remain timed."
