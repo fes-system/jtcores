@@ -1,6 +1,6 @@
 version = 1
 source = "jtcores"
-cores = ["mister.jtcps1", "mister.jtcps15", "mister.jtcps2", "mister.jts16", "mister.jts16b", "mister.jts18"]
+cores = ["mister.jtcps1", "mister.jtcps15", "mister.jtcps2", "mister.jts16", "mister.jts16b", "mister.jts18", "mister.jtoutrun", "mister.jtharier"]
 
 [[tested]]
 title = "Final Fight"
@@ -144,3 +144,29 @@ tested = "Entered Stage 1 at the airport with the dog and enemy sprites visible 
 commit = "5223538155a0291857c1a09f38493cc6dd20d297"
 package = "16bb1e0fd0bd4400bdb6be99a08094c5cba01f0b8791f4d7c86800ecf1658c25"
 evidence = "https://github.com/fes-system/fes-distribution/pull/105#issuecomment-8269148158"
+
+[[tested]]
+title = "Out Run"
+release = "Sitdown-upright, Rev B"
+kind = "game"
+core_id = "mister.jtoutrun"
+board = "de25-nano"
+result = "playable"
+date = "2027-01-02"
+tested = "Selected music and reached Stage 1 with audio. The car moved away from the starting line. The stationary car was stable in two further captures of the same package. One sample showed a partial segment on the rev counter."
+commit = "428cc9f4e069b70c47ca91814be76983c320e16e"
+package = "af74d576288ce079b45f1d2cc0d6d1b31dd0522b4ba750d5765bf2f865338eae"
+evidence = "https://github.com/fes-system/fes-distribution/pull/134#issuecomment-8302257626"
+
+[[tested]]
+title = "Space Harrier"
+release = "Rev A, 8751 315-5163A"
+kind = "game"
+core_id = "mister.jtharier"
+board = "de25-nano"
+result = "playable"
+date = "2027-01-02"
+tested = "Reached Stage 1 with audio. The score advanced from 12,230 to 28,010 as enemies and obstacles moved across the screen."
+commit = "428cc9f4e069b70c47ca91814be76983c320e16e"
+package = "05b6a0d87cd6f04d47c2922f41db24e9aebd7b24f4b0e37c4e50b1be7fdc231a"
+evidence = "https://github.com/fes-system/fes-distribution/pull/134#issuecomment-8302257626"
