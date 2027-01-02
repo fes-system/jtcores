@@ -2,6 +2,7 @@
 """Regenerate the self-contained DE25 projects using upstream JTFRAME."""
 from pathlib import Path
 import argparse
+from datetime import date
 import os
 import re
 import shutil
@@ -54,6 +55,9 @@ def macros(lines, core):
         expected.update(JTFRAME_CLK24=None, JTFRAME_CLK48="1",
                         JTFRAME_HEADER="16" if core != "harier" else "8",
                         JTFRAME_BUTTONS="4" if core != "harier" else "3")
+    if core == "shanon":
+        expected.update(SHANON="1", JTFRAME_COLORW="6", JTFRAME_LEVER=None,
+                        JTFRAME_LF_BUFFER=None)
     if core == "outrun":
         expected["JTFRAME_LF_BUFFER"] = "1"
         # Use JTFRAME's on-chip sprite frame buffer. The shell owns DDR.
@@ -192,7 +196,7 @@ def project(core, scratch, jtframe, out):
         if core != "s18":
             common = common.replace(b"48 or 50.347 MHz", b"50.347 MHz")
         if core in ROAD:
-            # Only the SDRAM controller is shared. These boards have
+            # Start with the SDRAM controller. These boards have
             # their own sprite engines and different work RAM layouts.
             controller = common.split(b"--- a/jts16b_game_sdram.v", 1)[0]
             if core == "shanon":
@@ -243,7 +247,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="de25-jtframe-") as tmp:
         scratch = Path(tmp)
         os.environ["JTBIN"] = str(scratch)
-        (scratch / "OWNER").write_text("owner: FES JTFRAME exporter\npurpose: port generation\nwhen: exporter exits\n")
+        (scratch / "OWNER").write_text(f"owner: FES JTFRAME exporter\npurpose: port generation\nexpires: {date.today().isoformat()}\nwhen: exporter exits\n")
         jtframe = scratch / "jtframe"
         run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
