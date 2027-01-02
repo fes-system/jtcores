@@ -19,6 +19,13 @@ qualifier = "jtframe_rsthold registers the game reset and hold request together.
 
 
 [[basis]]
+rule = "LNT-30010"
+name = "shanon-object-start"
+count = 1
+match = { 0 = '<emu>u_game\|u_game\|u_video\|u_tilemap\|u_timer\|Hinit', 1 = '--', 4 = '0' }
+qualifier = "jts16_vtimer registers the start of the line at horizontal count 128. It clears the sprite drawing flag and enables sprite buffer writes. No asynchronous reset uses it."
+
+[[basis]]
 rule = "LNT-30023"
 name = "shanon-main-alu-row-decode"
 count = 1
