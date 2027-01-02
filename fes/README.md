@@ -16,19 +16,23 @@ core and reads the controller labels and settings from the MRA.
 | JTS18 | `mister.jts18` | Dual JT12 and PCM |
 | JTOUTRUN | `mister.jtoutrun` | YM2151 and Sega PCM |
 | JTHARIER | `mister.jtharier` | YM2203 or YM2151 and Sega PCM |
+| JTSHANON | `mister.jtshanon` | YM2151 and Sega PCM |
 
 CPS-1.5 uses the CPS-1 video engine with the graphics bank table from
 `cores/cps15/hdl/mappers.inc`. The board stores settings in serial EEPROM.
 Provide the QSound data named by the MRA for games that require it.
 
-## OutRun and Space Harrier controls
+## OutRun, Space Harrier and Super Hang-On controls
 
 In OutRun, steer with the left stick or D-pad. Push the right stick up
 to accelerate or down to brake. Buttons 1 and 2 give full throttle and
 braking. Button 3 toggles between low and high gear.
 
 Space Harrier uses the left stick for flight and button 1 to fire.
-Keep the single R in JTHARIER when selecting an MRA.
+Use JTHARIER for both Space Harrier and original Hang-On. Super Hang-On
+uses JTSHANON. On both bikes, steer with the left stick or D-pad and
+use buttons 1 and 2 for throttle and brake. In Super Hang-On, button 3
+activates the supercharger at top speed.
 
 ## System 16A and 16B board status
 
@@ -84,7 +88,7 @@ bash fes/sim/test.sh ../fes
 bash fes/diagnostic/test.sh ../fes
 ```
 
-Omit `--check` to refresh all eight exports. Review any obsolete file reported
+Omit `--check` to refresh all nine exports. Review any obsolete file reported
 by diff and remove it from the affected snapshot. Commit the generated trees
 with their inputs. The build farm reads only the selected directory in
 `fes/ports/`. This keeps the original modules at their gitlink commits and
@@ -114,7 +118,7 @@ HDL. The listed submodules and the parent carry GPL version 3 licence texts.
   entries against the synthesis implementation.
   The model exercises the two address widths on one chip, including
   byte writes, all four banks and a full refresh window.
-* OutRun and Space Harrier each use two FX68K instances and the
+* OutRun, Space Harrier and Super Hang-On each use two FX68K instances and the
   50.347 MHz System 16 clock plan. They share its SDRAM arbitration and
   refresh schedule. OutRun uses JTFRAME’s BRAM line-frame buffer for
   sprites, leaving DDR to the shell. It stores all 14 sprite bits in
@@ -124,6 +128,7 @@ HDL. The listed submodules and the parent carry GPL version 3 licence texts.
   to finish. The packed sprite test compares every address in both
   512 × 256 frames against the original controller. The line test checks
   short requests during copying and a 224-line synthetic load.
+  Super Hang-On uses the OutRun road circuit with System 16 sprites.
   The Space Harrier header decoder
   comes from the same upstream board description as the MRA generator.
   `road.patch` passes the physical D-pad and signed stick axes separately

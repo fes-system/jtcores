@@ -12,13 +12,14 @@ FES builds these of its boards, from upstream's game RTL:
 | Sega System 18 | `mister.jts18` | JTS18 |
 | Sega OutRun | `mister.jtoutrun` | JTOUTRUN |
 | Sega Space Harrier | `mister.jtharier` | JTHARIER |
+| Sega Super Hang-On | `mister.jtshanon` | JTSHANON |
 
 What FES changed:
 
 - JTFRAME's MiSTer target is adapted to the FES shell, and its SDRAM controller to the DE25's memory chips.
 - Work RAM, palettes and sprite buffers use block RAM that the DE25 has, checked against the originals in simulation.
 - The sound filters keep their full precision under Quartus Pro.
-- OutRun and Space Harrier take the pad's analog sticks.
+- OutRun, Space Harrier and Super Hang-On take the pad's analog sticks.
 - System 16A and 16B have an optional Board status display that shows how far the board got at start-up.
 - High scores are not saved yet.
 

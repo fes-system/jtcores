@@ -2,6 +2,7 @@
 """Regenerate the self-contained DE25 projects using upstream JTFRAME."""
 from pathlib import Path
 import argparse
+from datetime import date
 import os
 import re
 import shutil
@@ -11,7 +12,7 @@ import tempfile
 FES = Path(__file__).resolve().parent
 ROOT = FES.parent
 JT = ROOT / "modules/jtframe"
-ROAD = ("outrun", "harier")
+ROAD = ("outrun", "harier", "shanon")
 SEGA = ("s16", "s16b", "s18", *ROAD)
 CORES = ("cps1", "cps15", "cps2", *SEGA)
 MODULES = ("fx68k", "jt51", "jt6295", "jtdsp16", "jt7759", "jt8255", "jt12")
@@ -52,8 +53,11 @@ def macros(lines, core):
     if core in ROAD:
         result["FES_NATIVE_STICKS"] = "1"
         expected.update(JTFRAME_CLK24=None, JTFRAME_CLK48="1",
-                        JTFRAME_HEADER="16" if core == "outrun" else "8",
-                        JTFRAME_BUTTONS="4" if core == "outrun" else "3")
+                        JTFRAME_HEADER="16" if core != "harier" else "8",
+                        JTFRAME_BUTTONS="4" if core != "harier" else "3")
+    if core == "shanon":
+        expected.update(SHANON="1", JTFRAME_COLORW="6", JTFRAME_LEVER=None,
+                        JTFRAME_LF_BUFFER=None)
     if core == "outrun":
         expected["JTFRAME_LF_BUFFER"] = "1"
         # Use JTFRAME's on-chip sprite frame buffer. The shell owns DDR.
@@ -90,6 +94,7 @@ def project(core, scratch, jtframe, out):
     work.mkdir()
     pause_trees = {
         "s18": "00f95038680013367b57f869da8b08b29d61d9d4",
+        "shanon": "a1b34b5eb6eb4d1c0aa498f96e5c123e865fc5b8",
         "harier": "f29ef75901621cb7b1a1c409aa7a84bf46eec874",
         "outrun": "2f767eaaa4408443b3b17221b483f4777e62bf31",
     }
@@ -155,7 +160,7 @@ def project(core, scratch, jtframe, out):
               ROOT / "modules/fx68k/hdl/nanorom.mem", *sorted(work.glob("msg[0-9]*.hex"))]
     if core in SEGA:
         paths = [src for src in paths if src.name not in ("turbo.vh", "pal_lut.hex")]
-    if core in SEGA and core != "outrun":
+    if core in SEGA and core not in ("outrun", "shanon"):
         # JTFRAME emits the controller store as a binary text file with
         # a .uc suffix. Use the shell's supported memory-file extension.
         (work / "jt8051.uc").rename(work / "jt8051.mem")
@@ -191,9 +196,14 @@ def project(core, scratch, jtframe, out):
         if core != "s18":
             common = common.replace(b"48 or 50.347 MHz", b"50.347 MHz")
         if core in ROAD:
-            # Only the SDRAM controller is shared. These boards have
+            # Start with the SDRAM controller. These boards have
             # their own sprite engines and different work RAM layouts.
-            common = common.split(b"--- a/jts16b_game_sdram.v", 1)[0]
+            controller = common.split(b"--- a/jts16b_game_sdram.v", 1)[0]
+            if core == "shanon":
+                # Super Hang-On uses the System 16 sprite chip.
+                start = common.index(b"--- a/jts16_obj_ram.v")
+                controller += common[start:common.rindex(b"--- a/jts16b_game_sdram.v")]
+            common = controller
         common = common.replace(b"jts16b_game_sdram", f"jt{core}_game_sdram".encode())
         shared = work / "sega.patch"
         shared.write_bytes(common)
@@ -237,7 +247,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="de25-jtframe-") as tmp:
         scratch = Path(tmp)
         os.environ["JTBIN"] = str(scratch)
-        (scratch / "OWNER").write_text("owner: FES JTFRAME exporter\npurpose: port generation\nwhen: exporter exits\n")
+        (scratch / "OWNER").write_text(f"owner: FES JTFRAME exporter\npurpose: port generation\nexpires: {date.today().isoformat()}\nwhen: exporter exits\n")
         jtframe = scratch / "jtframe"
         run("go", "build", "-mod=readonly", "-o", jtframe, ".", cwd=JT / "src/jtframe")
         # Generate the HDL metadata decoders only. No ROM set or MRA output.
