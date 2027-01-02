@@ -1,0 +1,146 @@
+--- a/jtshanon_game_sdram.v
++++ b/jtshanon_game_sdram.v
+@@ -743,15 +743,8 @@
+ 
+ // Dual port BRAM for nvram and wram
+-jtframe_dual_ram16 #(
+-    .AW(15-1),
+-    .LATCH0_IN(0),
+-    .LATCH0_OUT(0),
+-    .LATCH1_IN(0),
+-    .LATCH1_OUT(0),
+-    .ENDIAN(0),
+-    .SIMFILE("nvram.bin")
+-) u_bram_nvram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(14)) u_bram_nvram(
++    .clk(clk), .clk96(clk96),
+     // Port 0 - nvram
+-    .clk0   ( clk ),
+     .addr0  ( nvram_amux ),
+     .data0  ( nvram_dimx  ),
+@@ -759,5 +752,4 @@
+     .q0     ( nvram_dout ),
+     // Port 1 - wram
+-    .clk1   ( clk ),
+     .data1  ( xram_din ),
+     .addr1  ( main_addr[14:1] ),
+--- a/jtoutrun_pcm.v
++++ b/jtoutrun_pcm.v
+@@ -13,5 +13,5 @@
+ )(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              cen, // original clock was 16MHz
+ 
+@@ -94,7 +94,8 @@
+ // That register may actually be visible by
+ // the CPU, using cfg_addr=4'o17 for AW=8 seems to work fine too
+-jtframe_dual_ram #(.AW(9),.SIMHEXFILE(SIMHEXFILE)) u_ram(
++// FES: use both phases of the DE25 RAM clock for mixed-port reads.
++fes_s16b_ram #(.AW(9), .DW(8), .LANES(1)) u_ram(
++    .clk(clk), .clk96(clk96),
+     // Port 0: CPU
+-    .clk0   ( clk       ),
+     .data0  ( cpu_dout  ),
+     .addr0  ({1'b0,cpu_addr}),
+@@ -102,5 +103,4 @@
+     .q0     ( cpu_din   ),
+     // Port 1
+-    .clk1   ( clk       ),
+     .data1  ( cfg_din   ),
+     .addr1  ( cfg_ram_addr ),
+--- a/jtoutrun_game.v
++++ b/jtoutrun_game.v
+@@ -277,4 +277,5 @@
+ /* verilator tracing_off */
+ jtoutrun_snd u_sound(
++    .clk96      ( clk96     ),
+     .rst        ( rst48     ),
+     .clk        ( clk48     ),
+@@ -314,4 +315,5 @@
+ /* verilator tracing_on */
+ jtoutrun_video u_video(
++    .clk96      ( clk96     ),
+     .rst        ( rst       ),
+     .clk        ( clk       ),
+--- a/jtoutrun_snd.v
++++ b/jtoutrun_snd.v
+@@ -5,5 +5,5 @@
+ module jtoutrun_snd(
+     input                rst,
+-    input                clk,
++    input                clk96, clk,
+     input                snd_rstb,
+ 
+@@ -128,4 +128,5 @@
+ 
+ jtoutrun_pcm #(.WD(16)) u_pcm(
++    .clk96      ( clk96     ),
+     .rst        ( mix_rst       ),
+     .clk        ( clk           ),
+--- a/jtoutrun_video.v
++++ b/jtoutrun_video.v
+@@ -7,5 +7,5 @@
+ )(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -292,4 +292,5 @@
+     // Super Hang On uses the System 16 object chip
+     jts16_obj #(.PXL_DLY(9'd22),.MODEL(1)) u_obj(
++        .clk96     ( clk96          ),
+         .rst       ( rst            ),
+         .clk       ( clk            ),
+@@ -378,4 +379,5 @@
+ `ifdef SHANON
+ jtshanon_colmix u_colmix(
++    .clk96     ( clk96          ),
+ `else
+ jtoutrun_colmix u_colmix(
+--- a/jtshanon_colmix.v
++++ b/jtshanon_colmix.v
+@@ -7,5 +7,5 @@
+ module jtshanon_colmix(
+     input              rst,
+-    input              clk,
++    input              clk96, clk,
+     input              pxl2_cen,  // pixel clock enable (2x)
+     input              pxl_cen,   // pixel clock enable
+@@ -119,26 +119,11 @@
+ );
+ 
+-jtframe_dual_nvram16 #(
+-    .AW     (13       ),
+-    .SIMFILE("pal.bin")
+-) u_ram(
+-    .clk0   ( clk       ),
+-    .clk1   ( clk       ),
+-
+-    // CPU writes
+-    .addr0  ( cpu_addr  ),
+-    .data0  ( cpu_dout  ),
+-    .we0    ( we        ),
+-    .q0     ( cpu_din   ),
+-
+-    // Video reads
+-    .addr1a ( {1'b0, pal_addr } ),
+-    .q1a    ( pal_out   ),
+-    // SD card dumps
+-    .we1b   ( 1'b0      ),
+-    .data1  (           ),
+-    .addr1b ( ioctl_addr[13:0]),
+-    .sel_b  ( ioctl_ram ),
+-    .q1b    ( ioctl_din )
++// Keep byte reads for the palette dump alongside the video port.
++assign ioctl_din = ioctl_addr[0] ? pal_out[15:8] : pal_out[7:0];
++fes_s16b_ram #(.AW(13)) u_ram(
++    .clk(clk), .clk96(clk96),
++    .addr0(cpu_addr), .data0(cpu_dout), .we0(we), .q0(cpu_din),
++    .addr1(ioctl_ram ? ioctl_addr[13:1] : {1'b0, pal_addr}),
++    .data1(16'd0), .we1(2'b00), .q1(pal_out)
+ );
+ 
